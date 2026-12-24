@@ -5,6 +5,7 @@ import {
   FileText,
   GraduationCap,
   Home,
+  LogOut,
   Moon,
   Search,
   Sun,
@@ -36,6 +37,7 @@ interface HeaderProps {
   savedCount: number;
   applicationsCount: number;
   profile: StudentProfile;
+  onLogout: () => void;
 }
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Home }[] = [
@@ -57,6 +59,7 @@ export function Header({
   savedCount,
   applicationsCount,
   profile,
+  onLogout,
 }: HeaderProps) {
   const initials = profile.name
     .split(' ')
@@ -200,6 +203,17 @@ export function Header({
             <span className="hidden sm:block text-xs font-medium text-slate-700 dark:text-slate-200">
               {profile.name.split(' ')[0]}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            aria-label="Sign out"
+            title="Sign out"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-rose-900 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden lg:inline">Logout</span>
           </button>
         </div>
       </div>

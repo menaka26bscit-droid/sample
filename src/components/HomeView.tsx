@@ -7,6 +7,7 @@ import {
   FileText,
   GraduationCap,
   HelpCircle,
+  LogOut,
   TrendingUp,
   UserPlus,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import { NavTab } from './Header';
 interface HomeViewProps {
   profile: StudentProfile;
   isRegistered: boolean;
+  sessionEmail?: string;
   eligibleCount: number;
   totalBenefits: number;
   estimatedAnnualTotal: number;
@@ -26,11 +28,13 @@ interface HomeViewProps {
   applications: BenefitApplication[];
   savedCount: number;
   onNavigate: (tab: NavTab) => void;
+  onLogout: () => void;
 }
 
 export function HomeView({
   profile,
   isRegistered,
+  sessionEmail,
   eligibleCount,
   totalBenefits,
   estimatedAnnualTotal,
@@ -40,6 +44,7 @@ export function HomeView({
   applications,
   savedCount,
   onNavigate,
+  onLogout,
 }: HomeViewProps) {
   const firstName = profile.name.split(' ')[0];
   const approvedCount = applications.filter((a) => a.status === 'approved').length;
@@ -104,6 +109,7 @@ export function HomeView({
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
               <CheckCircle2 className="h-3.5 w-3.5" />
               {profile.year} · {profile.major}
+              {sessionEmail ? ` · ${sessionEmail}` : ''}
             </span>
             <h1 className="font-display mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Welcome, {firstName}
@@ -142,6 +148,14 @@ export function HomeView({
             >
               <HelpCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>Guides &amp; FAQ</span>
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs sm:text-sm font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Sign Out</span>
             </button>
           </div>
         </div>

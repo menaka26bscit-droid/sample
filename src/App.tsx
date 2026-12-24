@@ -8,6 +8,7 @@ import { EligibilityView } from './components/EligibilityView';
 import { GuidesView } from './components/GuidesView';
 import { Header, NavTab } from './components/Header';
 import { HomeView } from './components/HomeView';
+import { LoginView } from './components/LoginView';
 import { MobileNav } from './components/MobileNav';
 import { ProgressView } from './components/ProgressView';
 import { RegistrationView } from './components/RegistrationView';
@@ -27,6 +28,18 @@ import {
   RegisteredAccount,
   StudentProfile,
 } from './types/benefits';
+import {
+  AuthSession,
+  createAuthSession,
+  hashPassword,
+  INITIAL_LOGIN_GUARD,
+  isLockedOut,
+  isSessionValid,
+  LoginGuardState,
+  recordFailedAttempt,
+  StoredCredential,
+  verifyPassword,
+} from './utils/auth';
 import { evaluateEligibility } from './utils/eligibility';
 
 const INITIAL_DOCUMENTS: Record<string, DocumentRecord> = {
@@ -102,6 +115,16 @@ export function App() {
   );
   const [registeredAccount, setRegisteredAccount] =
     useLocalStorage<RegisteredAccount | null>('eduvia_registered_account', null);
+  const [credentials, setCredentials] = useLocalStorage<Record<string, StoredCredential>>(
+    'eduvia_auth_credentials',
+    {}
+  );
+  const [session, setSession] = useLocalStorage<AuthSession | null>('eduvia_auth_session', null);
+  const [loginGuard, setLoginGuard] = useLocalStorage<LoginGuardState>(
+    'eduvia_login_guard',
+    INITIAL_LOGIN_GUARD
+  );
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [savedIds, setSavedIds] = useLocalStorage<string[]>('eduvia_saved_ids', [
     'first-gen-success-grant',
     'stem-laptop-tech-equity',
@@ -200,22 +223,131 @@ export function App() {
     });
   };
 
-  const handleCompleteRegistration = (account: RegisteredAccount) => {
-    setRegisteredAccount(account);
+  const isAuthenticated = isSessionValid(session);
+
+  useEffect(() => {
+    if (session && !isSessionValid(session)) {
+      setSession(null);
+      setToastMessage('Your session expired. Please sign in again.');
+    }
+  }, [session, setSession]);
+
+  const handleCompleteRegistration = async (account: RegisteredAccount, password: string) => {
+    const normalizedEmail = account.email.trim().toLowerCase();
+    const { salt, hash } = await hashPassword(password);
+    const cleanAccount: RegisteredAccount = { ...account, email: normalizedEmail };
+
+    setCredentials((prev) => ({
+      ...prev,
+      [normalizedEmail]: {
+        email: normalizedEmail,
+        salt,
+        hash,
+        account: cleanAccount,
+      },
+    }));
+    setRegisteredAccount(cleanAccount);
+    setSession(createAuthSession(normalizedEmail, true));
+    setLoginGuard(INITIAL_LOGIN_GUARD);
     setProfile((prev) => ({
       ...prev,
-      name: account.fullName,
-      major: account.major,
-      year: account.year,
-      enrollment: account.enrollment,
-      housing: account.housing,
+      name: cleanAccount.fullName,
+      major: cleanAccount.major,
+      year: cleanAccount.year,
+      enrollment: cleanAccount.enrollment,
+      housing: cleanAccount.housing,
     }));
-    setToastMessage(`Welcome, ${account.fullName}! Account saved.`);
+    setActiveTab('home');
+    setToastMessage(`Welcome, ${cleanAccount.fullName}! Account secured & signed in.`);
     logActivity(
-      'Completed student registration',
-      `${account.fullName} (${account.email}) · ${account.institution}`,
+      'Completed student registration & sign-in',
+      `${cleanAccount.fullName} (${cleanAccount.email}) · ${cleanAccount.institution}`,
       'profile'
     );
+  };
+
+  const handleLogin = async (
+    email: string,
+    password: string,
+    rememberMe: boolean
+  ): Promise<string | null> => {
+    if (isLockedOut(loginGuard)) {
+      return 'Too many failed attempts. Please wait for cooldown.';
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const cred = credentials[normalizedEmail];
+    if (!cred) {
+      setLoginGuard((prev) => recordFailedAttempt(prev));
+      return 'Invalid student email or password.';
+    }
+
+    const ok = await verifyPassword(password, cred.salt, cred.hash);
+    if (!ok) {
+      setLoginGuard((prev) => recordFailedAttempt(prev));
+      return 'Invalid student email or password.';
+    }
+
+    setLoginGuard(INITIAL_LOGIN_GUARD);
+    setRegisteredAccount(cred.account);
+    setProfile((prev) => ({
+      ...prev,
+      name: cred.account.fullName,
+      major: cred.account.major,
+      year: cred.account.year,
+      enrollment: cred.account.enrollment,
+      housing: cred.account.housing,
+    }));
+    setSession(createAuthSession(normalizedEmail, rememberMe));
+    setActiveTab('home');
+    setToastMessage(`Welcome back, ${cred.account.fullName.split(' ')[0]}!`);
+    logActivity('Signed in to Eduvia', `Authenticated session started for ${normalizedEmail}.`, 'profile');
+    return null;
+  };
+
+  const handleDemoLogin = async () => {
+    const demoEmail = 'maya.patel@university.edu';
+    let demoCred = credentials[demoEmail];
+    if (!demoCred) {
+      const { salt, hash } = await hashPassword('EduviaDemo1!');
+      demoCred = {
+        email: demoEmail,
+        salt,
+        hash,
+        account: {
+          fullName: DEFAULT_STUDENT_PROFILE.name,
+          email: demoEmail,
+          institution: 'State University',
+          studentId: 'STU-2027-0412',
+          year: DEFAULT_STUDENT_PROFILE.year,
+          major: DEFAULT_STUDENT_PROFILE.major,
+          enrollment: DEFAULT_STUDENT_PROFILE.enrollment,
+          housing: DEFAULT_STUDENT_PROFILE.housing,
+          registeredAt: '2026-12-01',
+        },
+      };
+      setCredentials((prev) => ({ ...prev, [demoEmail]: demoCred! }));
+    }
+
+    setLoginGuard(INITIAL_LOGIN_GUARD);
+    setRegisteredAccount(demoCred.account);
+    setProfile(DEFAULT_STUDENT_PROFILE);
+    setSession(createAuthSession(demoEmail, true));
+    setActiveTab('home');
+    setToastMessage(`Signed in as ${demoCred.account.fullName}`);
+    logActivity('Demo student sign-in', `Signed in as ${demoEmail}.`, 'profile');
+  };
+
+  const handleLogout = () => {
+    const activeEmail = session?.email;
+    setSession(null);
+    setSelectedBenefit(null);
+    setAuthMode('login');
+    setActiveTab('home');
+    setToastMessage('Signed out securely');
+    if (activeEmail) {
+      logActivity('Signed out of Eduvia', `Closed session for ${activeEmail}.`, 'profile');
+    }
   };
 
   const handleToggleDocument = (docName: string, fileName?: string) => {
@@ -332,40 +464,70 @@ export function App() {
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {showSplash && (
         <SplashScreen
-          studentName={profile.name}
+          studentName={isAuthenticated ? profile.name : undefined}
           onFinish={() => setShowSplash(false)}
-          onRegister={() => setActiveTab('register')}
+          onRegister={() => {
+            setAuthMode('register');
+            setActiveTab('register');
+          }}
         />
       )}
 
-      <Header
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
-        savedCount={savedIds.length}
-        applicationsCount={applications.length}
-        profile={profile}
-      />
-
-      <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 md:pb-12 lg:px-8">
-        {activeTab === 'home' && (
-          <HomeView
-            profile={profile}
-            isRegistered={Boolean(registeredAccount)}
-            eligibleCount={eligibleList.length}
-            totalBenefits={BENEFITS_DATA.length}
-            estimatedAnnualTotal={estimatedAnnualTotal}
-            readyDocsCount={readyDocsCount}
-            totalDocsCount={uniqueDocNames.length}
-            activitiesCount={activities.length}
-            applications={applications}
-            savedCount={savedIds.length}
-            onNavigate={setActiveTab}
+      {!isAuthenticated ? (
+        authMode === 'login' ? (
+          <LoginView
+            guard={loginGuard}
+            isDark={isDark}
+            onToggleTheme={() => setIsDark((prev) => !prev)}
+            onLogin={handleLogin}
+            onDemoLogin={handleDemoLogin}
+            onSwitchToRegister={() => setAuthMode('register')}
           />
-        )}
+        ) : (
+          <div className="min-h-screen px-4 py-8 sm:px-6">
+            <RegistrationView
+              profile={profile}
+              registeredAccount={registeredAccount}
+              onCompleteRegistration={handleCompleteRegistration}
+              onGoHome={() => setActiveTab('home')}
+              onExploreBenefits={() => setActiveTab('benefits')}
+              onBackToLogin={() => setAuthMode('login')}
+            />
+          </div>
+        )
+      ) : (
+        <>
+          <Header
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            isDark={isDark}
+            onToggleTheme={() => setIsDark((prev) => !prev)}
+            savedCount={savedIds.length}
+            applicationsCount={applications.length}
+            profile={profile}
+            onLogout={handleLogout}
+          />
+
+          <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 md:pb-12 lg:px-8">
+            {activeTab === 'home' && (
+              <HomeView
+                profile={profile}
+                isRegistered={Boolean(registeredAccount)}
+                sessionEmail={session?.email}
+                eligibleCount={eligibleList.length}
+                totalBenefits={BENEFITS_DATA.length}
+                estimatedAnnualTotal={estimatedAnnualTotal}
+                readyDocsCount={readyDocsCount}
+                totalDocsCount={uniqueDocNames.length}
+                activitiesCount={activities.length}
+                applications={applications}
+                savedCount={savedIds.length}
+                onNavigate={setActiveTab}
+                onLogout={handleLogout}
+              />
+            )}
 
         {activeTab === 'benefits' && (
           <DiscoverView
@@ -474,6 +636,8 @@ export function App() {
         onToggleSave={toggleSave}
         onSubmitApplication={handleSubmitApplication}
       />
+        </>
+      )}
 
       {/* Toast Feedback */}
       {toastMessage && (

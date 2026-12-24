@@ -28,9 +28,10 @@ import {
 interface RegistrationViewProps {
   profile: StudentProfile;
   registeredAccount: RegisteredAccount | null;
-  onCompleteRegistration: (account: RegisteredAccount) => void;
+  onCompleteRegistration: (account: RegisteredAccount, password: string) => Promise<void> | void;
   onGoHome: () => void;
   onExploreBenefits: () => void;
+  onBackToLogin?: () => void;
 }
 
 const YEARS: StudentProfile['year'][] = [
@@ -47,6 +48,7 @@ export function RegistrationView({
   onCompleteRegistration,
   onGoHome,
   onExploreBenefits,
+  onBackToLogin,
 }: RegistrationViewProps) {
   const [values, setValues] = useState<RegistrationFormValues>({
     fullName: registeredAccount?.fullName ?? profile.name,
@@ -83,7 +85,7 @@ export function RegistrationView({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrors = validateRegistration(values);
     if (Object.keys(nextErrors).length > 0) {
@@ -92,17 +94,20 @@ export function RegistrationView({
     }
 
     const today = new Date().toISOString().slice(0, 10);
-    onCompleteRegistration({
-      fullName: values.fullName.trim(),
-      email: values.email.trim(),
-      institution: values.institution.trim(),
-      studentId: values.studentId.trim(),
-      year: values.year,
-      major: values.major.trim(),
-      enrollment: values.enrollment,
-      housing: values.housing,
-      registeredAt: today,
-    });
+    await onCompleteRegistration(
+      {
+        fullName: values.fullName.trim(),
+        email: values.email.trim().toLowerCase(),
+        institution: values.institution.trim(),
+        studentId: values.studentId.trim(),
+        year: values.year,
+        major: values.major.trim(),
+        enrollment: values.enrollment,
+        housing: values.housing,
+        registeredAt: today,
+      },
+      values.password
+    );
     setJustSubmitted(true);
   };
 
@@ -582,18 +587,29 @@ export function RegistrationView({
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>Account profile is saved locally in your browser.</span>
+              <span>Password is salted &amp; hashed locally with PBKDF2-SHA256.</span>
             </div>
 
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>
-                {registeredAccount ? 'Save Registration Updates' : 'Complete Registration'}
-              </span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onBackToLogin && (
+                <button
+                  type="button"
+                  onClick={onBackToLogin}
+                  className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 transition"
+                >
+                  Back to Sign In
+                </button>
+              )}
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition"
+              >
+                <UserPlus className="h-4 w-4" />
+                <span>
+                  {registeredAccount ? 'Save Registration Updates' : 'Complete Registration'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </form>
