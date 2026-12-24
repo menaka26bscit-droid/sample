@@ -10,6 +10,7 @@ import { Header, NavTab } from './components/Header';
 import { HomeView } from './components/HomeView';
 import { MobileNav } from './components/MobileNav';
 import { ProgressView } from './components/ProgressView';
+import { RegistrationView } from './components/RegistrationView';
 import { SavedView } from './components/SavedView';
 import { SplashScreen } from './components/SplashScreen';
 import {
@@ -23,6 +24,7 @@ import {
   BenefitApplication,
   BenefitCategory,
   EligibilityResult,
+  RegisteredAccount,
   StudentProfile,
 } from './types/benefits';
 import { evaluateEligibility } from './utils/eligibility';
@@ -98,6 +100,8 @@ export function App() {
     'eduvia_student_profile',
     DEFAULT_STUDENT_PROFILE
   );
+  const [registeredAccount, setRegisteredAccount] =
+    useLocalStorage<RegisteredAccount | null>('eduvia_registered_account', null);
   const [savedIds, setSavedIds] = useLocalStorage<string[]>('eduvia_saved_ids', [
     'first-gen-success-grant',
     'stem-laptop-tech-equity',
@@ -194,6 +198,24 @@ export function App() {
       }
       return next;
     });
+  };
+
+  const handleCompleteRegistration = (account: RegisteredAccount) => {
+    setRegisteredAccount(account);
+    setProfile((prev) => ({
+      ...prev,
+      name: account.fullName,
+      major: account.major,
+      year: account.year,
+      enrollment: account.enrollment,
+      housing: account.housing,
+    }));
+    setToastMessage(`Welcome, ${account.fullName}! Account saved.`);
+    logActivity(
+      'Completed student registration',
+      `${account.fullName} (${account.email}) · ${account.institution}`,
+      'profile'
+    );
   };
 
   const handleToggleDocument = (docName: string, fileName?: string) => {
@@ -312,6 +334,7 @@ export function App() {
         <SplashScreen
           studentName={profile.name}
           onFinish={() => setShowSplash(false)}
+          onRegister={() => setActiveTab('register')}
         />
       )}
 
@@ -331,6 +354,7 @@ export function App() {
         {activeTab === 'home' && (
           <HomeView
             profile={profile}
+            isRegistered={Boolean(registeredAccount)}
             eligibleCount={eligibleList.length}
             totalBenefits={BENEFITS_DATA.length}
             estimatedAnnualTotal={estimatedAnnualTotal}
@@ -420,6 +444,16 @@ export function App() {
         )}
 
         {activeTab === 'guides' && <GuidesView />}
+
+        {activeTab === 'register' && (
+          <RegistrationView
+            profile={profile}
+            registeredAccount={registeredAccount}
+            onCompleteRegistration={handleCompleteRegistration}
+            onGoHome={() => setActiveTab('home')}
+            onExploreBenefits={() => setActiveTab('benefits')}
+          />
+        )}
       </main>
 
       <MobileNav

@@ -5,6 +5,7 @@ import { EduviaLogo } from './EduviaLogo';
 interface SplashScreenProps {
   studentName?: string;
   onFinish: () => void;
+  onRegister?: () => void;
 }
 
 const HIGHLIGHTS = [
@@ -13,14 +14,15 @@ const HIGHLIGHTS = [
   { icon: Laptop, label: 'Tech & Transit Perks' },
 ];
 
-export function SplashScreen({ studentName, onFinish }: SplashScreenProps) {
+export function SplashScreen({ studentName, onFinish, onRegister }: SplashScreenProps) {
   const [isLeaving, setIsLeaving] = useState(false);
 
-  const handleDismiss = () => {
+  const handleDismiss = (afterLeave?: () => void) => {
     if (isLeaving) return;
     setIsLeaving(true);
     window.setTimeout(() => {
       onFinish();
+      afterLeave?.();
     }, 360);
   };
 
@@ -53,7 +55,7 @@ export function SplashScreen({ studentName, onFinish }: SplashScreenProps) {
       <div className="relative z-10 flex w-full max-w-2xl items-center justify-end">
         <button
           type="button"
-          onClick={handleDismiss}
+          onClick={() => handleDismiss()}
           className="rounded-full border border-slate-200/80 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-slate-600 backdrop-blur-sm transition hover:bg-white hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white"
         >
           Skip
@@ -118,17 +120,27 @@ export function SplashScreen({ studentName, onFinish }: SplashScreenProps) {
 
         {/* Primary Action CTA */}
         <div
-          className="animate-splash-fade-up mt-8 w-full max-w-xs"
+          className="animate-splash-fade-up mt-8 flex w-full max-w-xs flex-col gap-2.5"
           style={{ animationDelay: '400ms' }}
         >
           <button
             type="button"
-            onClick={handleDismiss}
+            onClick={() => handleDismiss()}
             className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 active:scale-[0.99]"
           >
             <span>Explore My Benefits</span>
             <ArrowRight className="h-4 w-4" />
           </button>
+
+          {onRegister && (
+            <button
+              type="button"
+              onClick={() => handleDismiss(onRegister)}
+              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 transition"
+            >
+              New student? Create an account
+            </button>
+          )}
         </div>
       </div>
 

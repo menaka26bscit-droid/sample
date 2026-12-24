@@ -9,6 +9,7 @@ import {
   Search,
   Sun,
   TrendingUp,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { StudentProfile } from '../types/benefits';
@@ -22,7 +23,8 @@ export type NavTab =
   | 'activities'
   | 'progress'
   | 'saved'
-  | 'guides';
+  | 'guides'
+  | 'register';
 
 interface HeaderProps {
   activeTab: NavTab;
@@ -170,6 +172,20 @@ export function Header({
             className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('register')}
+            title="Student registration"
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              activeTab === 'register'
+                ? 'border-blue-600 bg-blue-600 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+            }`}
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>Register</span>
           </button>
 
           <button

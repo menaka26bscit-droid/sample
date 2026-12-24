@@ -8,6 +8,7 @@ import {
   GraduationCap,
   HelpCircle,
   TrendingUp,
+  UserPlus,
 } from 'lucide-react';
 import { BenefitApplication, StudentProfile } from '../types/benefits';
 import { formatCurrency } from '../utils/eligibility';
@@ -15,6 +16,7 @@ import { NavTab } from './Header';
 
 interface HomeViewProps {
   profile: StudentProfile;
+  isRegistered: boolean;
   eligibleCount: number;
   totalBenefits: number;
   estimatedAnnualTotal: number;
@@ -28,6 +30,7 @@ interface HomeViewProps {
 
 export function HomeView({
   profile,
+  isRegistered,
   eligibleCount,
   totalBenefits,
   estimatedAnnualTotal,
@@ -112,6 +115,18 @@ export function HomeView({
           </div>
 
           <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('register')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
+                isRegistered
+                  ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  : 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
+              }`}
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>{isRegistered ? 'Student Account' : 'Register'}</span>
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('saved')}

@@ -35,6 +35,18 @@ export interface StudentProfile {
   hasDisabilitySupport: boolean;
 }
 
+export interface RegisteredAccount {
+  fullName: string;
+  email: string;
+  institution: string;
+  studentId: string;
+  year: StudentProfile['year'];
+  major: string;
+  enrollment: EnrollmentStatus;
+  housing: HousingType;
+  registeredAt: string;
+}
+
 export interface EligibilityRule {
   enrollment?: EnrollmentStatus[];
   minGpa?: number;
