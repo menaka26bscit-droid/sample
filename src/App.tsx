@@ -8,6 +8,7 @@ import { GuidesView } from './components/GuidesView';
 import { Header, NavTab } from './components/Header';
 import { MobileNav } from './components/MobileNav';
 import { SavedView } from './components/SavedView';
+import { SplashScreen } from './components/SplashScreen';
 import {
   BENEFITS_DATA,
   DEFAULT_STUDENT_PROFILE,
@@ -45,7 +46,8 @@ export function App() {
   const [onlyEligible, setOnlyEligible] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('match');
 
-  // Drawer & toast
+  // Drawer, splash & toast
+  const [showSplash, setShowSplash] = useState(true);
   const [selectedBenefit, setSelectedBenefit] = useState<Benefit | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -155,6 +157,13 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {showSplash && (
+        <SplashScreen
+          studentName={profile.name}
+          onFinish={() => setShowSplash(false)}
+        />
+      )}
+
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}

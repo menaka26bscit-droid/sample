@@ -6,11 +6,11 @@ import {
   HelpCircle,
   Moon,
   Search,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import { StudentProfile } from '../types/benefits';
+import { EduviaLogo } from './EduviaLogo';
 
 export type NavTab = 'discover' | 'eligibility' | 'applications' | 'saved' | 'guides';
 
@@ -59,19 +59,9 @@ export function Header({
         <button
           type="button"
           onClick={() => onSelectTab('discover')}
-          className="flex shrink-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xl"
+          className="flex shrink-0 items-center text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xl"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <span className="font-display block text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-none">
-              Eduvia
-            </span>
-            <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              Student Benefits Hub
-            </span>
-          </div>
+          <EduviaLogo size="sm" subtitle="Student Benefits Hub" />
         </button>
 
         {/* Desktop Nav */}
