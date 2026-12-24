@@ -516,15 +516,20 @@ export function App() {
                 profile={profile}
                 isRegistered={Boolean(registeredAccount)}
                 sessionEmail={session?.email}
+                benefits={BENEFITS_DATA}
+                eligibilityMap={eligibilityMap}
+                applicationsMap={applicationsMap}
+                savedIds={savedIds}
+                activities={activities}
                 eligibleCount={eligibleList.length}
                 totalBenefits={BENEFITS_DATA.length}
                 estimatedAnnualTotal={estimatedAnnualTotal}
                 readyDocsCount={readyDocsCount}
                 totalDocsCount={uniqueDocNames.length}
-                activitiesCount={activities.length}
                 applications={applications}
-                savedCount={savedIds.length}
                 onNavigate={setActiveTab}
+                onToggleSave={toggleSave}
+                onOpenBenefit={setSelectedBenefit}
                 onLogout={handleLogout}
               />
             )}
