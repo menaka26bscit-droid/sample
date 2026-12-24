@@ -1,18 +1,28 @@
 import {
+  Activity,
   Bookmark,
   CheckCircle2,
-  ClipboardList,
-  Compass,
-  HelpCircle,
+  FileText,
+  GraduationCap,
+  Home,
   Moon,
   Search,
   Sun,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { StudentProfile } from '../types/benefits';
 import { EduviaLogo } from './EduviaLogo';
 
-export type NavTab = 'discover' | 'eligibility' | 'applications' | 'saved' | 'guides';
+export type NavTab =
+  | 'home'
+  | 'benefits'
+  | 'eligibility'
+  | 'documents'
+  | 'activities'
+  | 'progress'
+  | 'saved'
+  | 'guides';
 
 interface HeaderProps {
   activeTab: NavTab;
@@ -26,12 +36,13 @@ interface HeaderProps {
   profile: StudentProfile;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
-  { id: 'discover', label: 'Discover', icon: Compass },
+const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Home }[] = [
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'benefits', label: 'Benefits', icon: GraduationCap },
   { id: 'eligibility', label: 'Eligibility', icon: CheckCircle2 },
-  { id: 'applications', label: 'Applications', icon: ClipboardList },
-  { id: 'saved', label: 'Saved', icon: Bookmark },
-  { id: 'guides', label: 'Guides', icon: HelpCircle },
+  { id: 'documents', label: 'Documents', icon: FileText },
+  { id: 'activities', label: 'Activities', icon: Activity },
+  { id: 'progress', label: 'Progress', icon: TrendingUp },
 ];
 
 export function Header({
@@ -58,7 +69,7 @@ export function Header({
         {/* Brand */}
         <button
           type="button"
-          onClick={() => onSelectTab('discover')}
+          onClick={() => onSelectTab('home')}
           className="flex shrink-0 items-center text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xl"
         >
           <EduviaLogo size="sm" subtitle="Student Benefits Hub" />
@@ -73,18 +84,14 @@ export function Header({
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const badge =
-              item.id === 'saved' && savedCount > 0
-                ? savedCount
-                : item.id === 'applications' && applicationsCount > 0
-                  ? applicationsCount
-                  : null;
+              item.id === 'progress' && applicationsCount > 0 ? applicationsCount : null;
 
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all ${
                   isActive
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -110,8 +117,8 @@ export function Header({
 
         {/* Search & Actions */}
         <div className="flex items-center gap-2">
-          {activeTab === 'discover' && (
-            <div className="relative hidden lg:block w-64">
+          {activeTab === 'benefits' && (
+            <div className="relative hidden xl:block w-56">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
@@ -120,7 +127,7 @@ export function Header({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search grants, transit, tech..."
+                placeholder="Search benefits..."
                 aria-label="Search benefits"
                 className="w-full rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-900"
               />
@@ -136,6 +143,25 @@ export function Header({
               )}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('saved')}
+            aria-label={`Saved benefits (${savedCount})`}
+            title="Saved benefits"
+            className={`relative flex h-9 w-9 items-center justify-center rounded-full border transition ${
+              activeTab === 'saved'
+                ? 'border-blue-300 bg-blue-50 text-blue-600 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Bookmark className="h-4 w-4" />
+            {savedCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">
+                {savedCount}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"

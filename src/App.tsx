@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { ApplicationsView } from './components/ApplicationsView';
+import { ActivitiesView, ActivityEntry } from './components/ActivitiesView';
 import { BenefitDrawer } from './components/BenefitDrawer';
 import { DiscoverView, SortOption } from './components/DiscoverView';
+import { DocumentRecord, DocumentsView } from './components/DocumentsView';
 import { EligibilityView } from './components/EligibilityView';
 import { GuidesView } from './components/GuidesView';
 import { Header, NavTab } from './components/Header';
+import { HomeView } from './components/HomeView';
 import { MobileNav } from './components/MobileNav';
+import { ProgressView } from './components/ProgressView';
 import { SavedView } from './components/SavedView';
 import { SplashScreen } from './components/SplashScreen';
 import {
@@ -24,8 +27,72 @@ import {
 } from './types/benefits';
 import { evaluateEligibility } from './utils/eligibility';
 
+const INITIAL_DOCUMENTS: Record<string, DocumentRecord> = {
+  'Current Enrollment Verification': {
+    name: 'Current Enrollment Verification',
+    uploaded: true,
+    fileName: 'enrollment-spring-2027.pdf',
+    updatedAt: '2026-12-15',
+  },
+  'FAFSA / Aid Summary PDF': {
+    name: 'FAFSA / Aid Summary PDF',
+    uploaded: true,
+    fileName: 'fafsa-summary-2026.pdf',
+    updatedAt: '2026-12-15',
+  },
+  'Unofficial Academic Transcript': {
+    name: 'Unofficial Academic Transcript',
+    uploaded: true,
+    fileName: 'transcript-unofficial.pdf',
+    updatedAt: '2026-12-14',
+  },
+  'Student ID Verification': {
+    name: 'Student ID Verification',
+    uploaded: true,
+    fileName: 'campus-id-front.jpg',
+    updatedAt: '2026-12-10',
+  },
+  'Active .edu Email Verification': {
+    name: 'Active .edu Email Verification',
+    uploaded: true,
+    fileName: 'edu-sso-verified',
+    updatedAt: '2026-12-02',
+  },
+};
+
+const INITIAL_ACTIVITIES: ActivityEntry[] = [
+  {
+    id: 'act-1',
+    title: 'Action needed on Off-Campus Housing Relief',
+    detail: 'Reviewer requested page 1 of your signed Spring lease agreement.',
+    timestamp: '2026-12-22',
+    type: 'application',
+  },
+  {
+    id: 'act-2',
+    title: 'First-Gen Scholars Grant moved to Under Review',
+    detail: 'All 3 required verification documents confirmed.',
+    timestamp: '2026-12-20',
+    type: 'application',
+  },
+  {
+    id: 'act-3',
+    title: 'Uploaded FAFSA / Aid Summary PDF',
+    detail: 'Saved to your Student Document Vault for reuse.',
+    timestamp: '2026-12-15',
+    type: 'document',
+  },
+  {
+    id: 'act-4',
+    title: 'Campus Pro Software & Cloud Pack approved',
+    detail: 'Student license tokens activated via university SSO.',
+    timestamp: '2026-12-02',
+    type: 'application',
+  },
+];
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('discover');
+  const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [isDark, setIsDark] = useLocalStorage<boolean>('eduvia_dark_mode', false);
   const [profile, setProfile] = useLocalStorage<StudentProfile>(
     'eduvia_student_profile',
@@ -38,6 +105,14 @@ export function App() {
   const [applications, setApplications] = useLocalStorage<BenefitApplication[]>(
     'eduvia_applications',
     INITIAL_APPLICATIONS
+  );
+  const [documents, setDocuments] = useLocalStorage<Record<string, DocumentRecord>>(
+    'eduvia_documents',
+    INITIAL_DOCUMENTS
+  );
+  const [activities, setActivities] = useLocalStorage<ActivityEntry[]>(
+    'eduvia_activities',
+    INITIAL_ACTIVITIES
   );
 
   // Discover filters
@@ -66,6 +141,18 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
+  const logActivity = (
+    title: string,
+    detail: string,
+    type: ActivityEntry['type']
+  ) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setActivities((prev) => [
+      { id: `act-${Date.now()}`, title, detail, timestamp: today, type },
+      ...prev.slice(0, 24),
+    ]);
+  };
+
   const eligibilityMap = useMemo(() => {
     const map = new Map<string, EligibilityResult>();
     for (const benefit of BENEFITS_DATA) {
@@ -82,13 +169,58 @@ export function App() {
     return map;
   }, [applications]);
 
+  const uniqueDocNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const b of BENEFITS_DATA) {
+      for (const d of b.requiredDocuments) set.add(d);
+    }
+    return Array.from(set);
+  }, []);
+
+  const readyDocsCount = uniqueDocNames.filter((name) => documents[name]?.uploaded).length;
+
   const toggleSave = (id: string) => {
+    const benefit = BENEFITS_DATA.find((b) => b.id === id);
     setSavedIds((prev) => {
       const exists = prev.includes(id);
       const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
       setToastMessage(exists ? 'Removed from saved benefits' : 'Saved to your shortlist');
+      if (!exists && benefit) {
+        logActivity(
+          `Saved ${benefit.title}`,
+          `Added ${benefit.valueLabel} benefit to your shortlist.`,
+          'saved'
+        );
+      }
       return next;
     });
+  };
+
+  const handleToggleDocument = (docName: string, fileName?: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const current = documents[docName];
+    const nextUploaded = fileName ? true : !current?.uploaded;
+
+    setDocuments((prev) => ({
+      ...prev,
+      [docName]: {
+        name: docName,
+        uploaded: nextUploaded,
+        fileName: fileName ?? (nextUploaded ? current?.fileName : undefined),
+        updatedAt: today,
+      },
+    }));
+
+    if (nextUploaded) {
+      setToastMessage(`Marked "${docName}" as ready`);
+      logActivity(
+        `Document ready: ${docName}`,
+        fileName ? `Attached ${fileName} to your Document Vault.` : 'Marked ready in Document Vault.',
+        'document'
+      );
+    } else {
+      setToastMessage(`Marked "${docName}" as needed`);
+    }
   };
 
   const handleSubmitApplication = (
@@ -119,6 +251,11 @@ export function App() {
           ? `Draft updated for ${benefit.title}`
           : `Application submitted for ${benefit.title}`
       );
+      logActivity(
+        asDraft ? `Updated draft: ${benefit.title}` : `Submitted ${benefit.title}`,
+        `Reference ${existing.referenceCode} updated with ${completedDocuments.length} documents.`,
+        'application'
+      );
     } else {
       const code = `EDU-26-${Math.floor(1000 + Math.random() * 9000)}`;
       const newApp: BenefitApplication = {
@@ -137,13 +274,27 @@ export function App() {
           ? `Saved draft for ${benefit.title}`
           : `Submitted ${benefit.title} (${code})`
       );
+      logActivity(
+        asDraft ? `Saved draft: ${benefit.title}` : `Submitted ${benefit.title}`,
+        `Reference ${code} · ${completedDocuments.length}/${benefit.requiredDocuments.length} documents ready.`,
+        'application'
+      );
     }
     setSelectedBenefit(null);
   };
 
   const handleWithdrawApplication = (applicationId: string) => {
+    const target = applications.find((a) => a.id === applicationId);
+    const benefit = target ? BENEFITS_DATA.find((b) => b.id === target.benefitId) : null;
     setApplications((prev) => prev.filter((a) => a.id !== applicationId));
     setToastMessage('Application removed from tracker');
+    if (benefit) {
+      logActivity(
+        `Withdrew ${benefit.title}`,
+        'Removed application packet from Progress tracker.',
+        'application'
+      );
+    }
   };
 
   const eligibleList = BENEFITS_DATA.filter(
@@ -177,7 +328,22 @@ export function App() {
       />
 
       <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 md:pb-12 lg:px-8">
-        {activeTab === 'discover' && (
+        {activeTab === 'home' && (
+          <HomeView
+            profile={profile}
+            eligibleCount={eligibleList.length}
+            totalBenefits={BENEFITS_DATA.length}
+            estimatedAnnualTotal={estimatedAnnualTotal}
+            readyDocsCount={readyDocsCount}
+            totalDocsCount={uniqueDocNames.length}
+            activitiesCount={activities.length}
+            applications={applications}
+            savedCount={savedIds.length}
+            onNavigate={setActiveTab}
+          />
+        )}
+
+        {activeTab === 'benefits' && (
           <DiscoverView
             profile={profile}
             benefits={BENEFITS_DATA}
@@ -195,7 +361,7 @@ export function App() {
             onToggleSave={toggleSave}
             onOpenBenefit={setSelectedBenefit}
             onOpenEligibility={() => setActiveTab('eligibility')}
-            onOpenApplications={() => setActiveTab('applications')}
+            onOpenApplications={() => setActiveTab('progress')}
           />
         )}
 
@@ -208,18 +374,37 @@ export function App() {
             estimatedAnnualTotal={estimatedAnnualTotal}
             onViewMatchedBenefits={() => {
               setOnlyEligible(true);
-              setActiveTab('discover');
+              setActiveTab('benefits');
             }}
           />
         )}
 
-        {activeTab === 'applications' && (
-          <ApplicationsView
-            applications={applications}
+        {activeTab === 'documents' && (
+          <DocumentsView
+            benefits={BENEFITS_DATA}
+            documents={documents}
+            onToggleDocument={handleToggleDocument}
+          />
+        )}
+
+        {activeTab === 'activities' && (
+          <ActivitiesView
+            activities={activities}
             benefits={BENEFITS_DATA}
             onOpenBenefit={setSelectedBenefit}
+          />
+        )}
+
+        {activeTab === 'progress' && (
+          <ProgressView
+            applications={applications}
+            benefits={BENEFITS_DATA}
+            readyDocsCount={readyDocsCount}
+            totalDocsCount={uniqueDocNames.length}
+            eligibleCount={eligibleList.length}
+            onOpenBenefit={setSelectedBenefit}
             onWithdrawApplication={handleWithdrawApplication}
-            onExploreBenefits={() => setActiveTab('discover')}
+            onExploreBenefits={() => setActiveTab('benefits')}
           />
         )}
 
@@ -230,7 +415,7 @@ export function App() {
             applicationsMap={applicationsMap}
             onToggleSave={toggleSave}
             onOpenBenefit={setSelectedBenefit}
-            onExploreBenefits={() => setActiveTab('discover')}
+            onExploreBenefits={() => setActiveTab('benefits')}
           />
         )}
 
@@ -240,7 +425,6 @@ export function App() {
       <MobileNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        savedCount={savedIds.length}
         applicationsCount={applications.length}
       />
 
