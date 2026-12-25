@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowUpRight,
+  Bookmark,
   BookOpenCheck,
   Calendar,
   CheckCircle2,
@@ -26,10 +27,17 @@ import { Benefit, BenefitPillar } from '../types/benefits';
 
 interface GuidesViewProps {
   benefits: Benefit[];
+  savedGuideIds: string[];
+  onToggleSaveGuide: (id: string) => void;
   onOpenBenefit: (benefit: Benefit) => void;
 }
 
-export function GuidesView({ benefits, onOpenBenefit }: GuidesViewProps) {
+export function GuidesView({
+  benefits,
+  savedGuideIds,
+  onToggleSaveGuide,
+  onOpenBenefit,
+}: GuidesViewProps) {
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
   const [selectedPillar, setSelectedPillar] = useState<'all' | BenefitPillar>('all');
   const [guidanceQuery, setGuidanceQuery] = useState('');
@@ -73,17 +81,34 @@ export function GuidesView({ benefits, onOpenBenefit }: GuidesViewProps) {
 
       {/* Playbook Guides */}
       <section className="grid gap-5 md:grid-cols-3">
-        {GUIDE_ARTICLES.map((guide) => (
+        {GUIDE_ARTICLES.map((guide) => {
+          const isSaved = savedGuideIds.includes(guide.id);
+          return (
           <article
             key={guide.id}
             className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
           >
             <div>
-              <div className="flex items-center justify-between text-xs font-semibold">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold">
                 <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                   {guide.category}
                 </span>
-                <span className="text-slate-400">{guide.readTime}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-400">{guide.readTime}</span>
+                  <button
+                    type="button"
+                    aria-pressed={isSaved}
+                    aria-label={isSaved ? `Remove ${guide.title} from bookmarks` : `Bookmark ${guide.title}`}
+                    onClick={() => onToggleSaveGuide(guide.id)}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                      isSaved
+                        ? 'border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
+                        : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                  </button>
+                </div>
               </div>
 
               <h2 className="font-display mt-3 text-lg font-bold text-slate-900 dark:text-white">
@@ -106,7 +131,8 @@ export function GuidesView({ benefits, onOpenBenefit }: GuidesViewProps) {
               </ul>
             </div>
           </article>
-        ))}
+          );
+        })}
       </section>
 
       {/* Step-by-Step Application Guidance for Each Benefit */}

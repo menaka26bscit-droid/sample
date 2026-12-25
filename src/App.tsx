@@ -17,6 +17,7 @@ import { SplashScreen } from './components/SplashScreen';
 import {
   BENEFITS_DATA,
   DEFAULT_STUDENT_PROFILE,
+  GUIDE_ARTICLES,
   INITIAL_APPLICATIONS,
 } from './data/benefits';
 import { useLocalStorage } from './hooks/useLocalStorage';
@@ -131,6 +132,10 @@ export function App() {
     'first-gen-success-grant',
     'stem-laptop-tech-equity',
   ]);
+  const [savedGuideIds, setSavedGuideIds] = useLocalStorage<string[]>(
+    'eduvia_saved_guide_ids',
+    ['guide-stacking']
+  );
   const [applications, setApplications] = useLocalStorage<BenefitApplication[]>(
     'eduvia_applications',
     INITIAL_APPLICATIONS
@@ -248,6 +253,23 @@ export function App() {
         logActivity(
           `Saved ${benefit.title}`,
           `Added ${benefit.valueLabel} benefit to your shortlist.`,
+          'saved'
+        );
+      }
+      return next;
+    });
+  };
+
+  const toggleSaveGuide = (id: string) => {
+    const guide = GUIDE_ARTICLES.find((g) => g.id === id);
+    setSavedGuideIds((prev) => {
+      const exists = prev.includes(id);
+      const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
+      setToastMessage(exists ? 'Removed guide from bookmarks' : 'Bookmarked important guide');
+      if (!exists && guide) {
+        logActivity(
+          `Bookmarked guide: ${guide.title}`,
+          `Saved ${guide.category} playbook for quick reference.`,
           'saved'
         );
       }
@@ -491,6 +513,7 @@ export function App() {
   );
   const estimatedAnnualTotal = eligibleList.reduce((sum, b) => sum + b.estimatedValue, 0);
   const savedBenefits = BENEFITS_DATA.filter((b) => savedIds.includes(b.id));
+  const savedGuides = GUIDE_ARTICLES.filter((g) => savedGuideIds.includes(g.id));
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -536,7 +559,7 @@ export function App() {
             onSearchChange={setSearchQuery}
             isDark={isDark}
             onToggleTheme={() => setIsDark((prev) => !prev)}
-            savedCount={savedIds.length}
+            savedCount={savedIds.length + savedGuideIds.length}
             applicationsCount={applications.length}
             profile={profile}
             onLogout={handleLogout}
@@ -648,16 +671,24 @@ export function App() {
         {activeTab === 'saved' && (
           <SavedView
             savedBenefits={savedBenefits}
+            savedGuides={savedGuides}
             eligibilityMap={eligibilityMap}
             applicationsMap={applicationsMap}
             onToggleSave={toggleSave}
+            onToggleSaveGuide={toggleSaveGuide}
             onOpenBenefit={setSelectedBenefit}
             onExploreBenefits={() => setActiveTab('benefits')}
+            onExploreGuides={() => setActiveTab('guides')}
           />
         )}
 
         {activeTab === 'guides' && (
-          <GuidesView benefits={BENEFITS_DATA} onOpenBenefit={setSelectedBenefit} />
+          <GuidesView
+            benefits={BENEFITS_DATA}
+            savedGuideIds={savedGuideIds}
+            onToggleSaveGuide={toggleSaveGuide}
+            onOpenBenefit={setSelectedBenefit}
+          />
         )}
 
         {activeTab === 'register' && (
