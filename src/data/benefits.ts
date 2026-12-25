@@ -654,3 +654,155 @@ export const FAQ_ITEMS: FaqItem[] = [
       'Programs marked "Rolling" accept applications year-round while funds last. For fixed-deadline grants, you can still submit a late consideration note through the Campus Basic Needs Office if you experienced a sudden financial change.',
   },
 ];
+
+export interface DocumentGuide {
+  description: string;
+  formatHint: string;
+  category: string;
+}
+
+export const DOCUMENT_DESCRIPTIONS: Record<string, DocumentGuide> = {
+  'Current Enrollment Verification': {
+    description:
+      'Official confirmation from the registrar showing your active enrollment status and credit hours for the current term.',
+    formatHint: 'PDF from student portal',
+    category: 'Enrollment',
+  },
+  'FAFSA / Aid Summary PDF': {
+    description:
+      'Your latest FAFSA Submission Summary or financial aid award letter used to verify financial need and Pell eligibility.',
+    formatHint: 'PDF (latest award year)',
+    category: 'Financial Aid',
+  },
+  'Unofficial Academic Transcript': {
+    description:
+      'A current unofficial transcript exported from your student portal showing completed courses and cumulative GPA.',
+    formatHint: 'PDF (no seal required)',
+    category: 'Academic',
+  },
+  'Unofficial Transcript': {
+    description:
+      'A recent copy of your unofficial academic transcript showing your cumulative GPA and coursework history.',
+    formatHint: 'PDF (no seal required)',
+    category: 'Academic',
+  },
+  'Signed Lease Agreement or Utility Bill': {
+    description:
+      'Page 1 of your active off-campus lease or a recent utility bill displaying your name, residential address, and monthly cost.',
+    formatHint: 'PDF, PNG, or JPG',
+    category: 'Housing',
+  },
+  'Student ID Verification': {
+    description:
+      'Clear image of the front of your current university ID card confirming your student name, photo, and ID number.',
+    formatHint: 'PNG, JPG, or PDF',
+    category: 'Identity',
+  },
+  'Student ID Card Photo': {
+    description:
+      'A legible photo of your active student ID card used to issue transit passes and verify campus affiliation.',
+    formatHint: 'PNG or JPG',
+    category: 'Identity',
+  },
+  'Campus ID Number': {
+    description:
+      'Your 8-to-10-digit university student ID number so approved dining credits load directly to your campus card.',
+    formatHint: 'ID number or card screenshot',
+    category: 'Identity',
+  },
+  'Direct Deposit Enrollment': {
+    description:
+      'Confirmation screenshot showing an active direct deposit account in your student bursar portal for faster grant payouts.',
+    formatHint: 'PDF or screenshot (mask account digits)',
+    category: 'Financial Aid',
+  },
+  'Brief Need Statement (Optional)': {
+    description:
+      'An optional 2–4 sentence note describing your current meal or financial need to help reviewers prioritize urgent requests.',
+    formatHint: 'Plain text or PDF',
+    category: 'Financial Aid',
+  },
+  'Purchase Receipt or Quote': {
+    description:
+      'Itemized vendor receipt for a qualifying device or a pre-approval price quote from an authorized retailer.',
+    formatHint: 'PDF or screenshot with price',
+    category: 'Academic',
+  },
+  'Course Syllabus / Major Confirmation': {
+    description:
+      'A syllabus or department letter confirming the hardware, software, or equipment required for your major or courses.',
+    formatHint: 'PDF from course LMS',
+    category: 'Academic',
+  },
+  'Financial Aid Summary': {
+    description:
+      'Summary of your current semester financial aid package to confirm eligibility for need-based technology allowances.',
+    formatHint: 'PDF from aid portal',
+    category: 'Financial Aid',
+  },
+  'Active .edu Email Verification': {
+    description:
+      'Single sign-on verification of your active university .edu email address for instant access to software and support tools.',
+    formatHint: 'University SSO / .edu email',
+    category: 'Identity',
+  },
+  'Local Address Verification': {
+    description:
+      'A recent statement, lease excerpt, or campus profile screenshot confirming your commuting or off-campus address.',
+    formatHint: 'PDF, PNG, or JPG',
+    category: 'Housing',
+  },
+  'Provider Receipt or EOB (Redacted Allowed)': {
+    description:
+      'Receipt or insurance Explanation of Benefits showing the service date and copay amount; sensitive medical details may be redacted.',
+    formatHint: 'PDF, PNG, or JPG (redact PHI)',
+    category: 'Health',
+  },
+  'Itemized Clinic Estimate or Paid Receipt': {
+    description:
+      'Itemized estimate or paid invoice from a licensed optometrist or dentist detailing covered exam, glasses, or dental costs.',
+    formatHint: 'PDF, PNG, or JPG',
+    category: 'Health',
+  },
+  'Enrollment Proof': {
+    description:
+      'Current class schedule or enrollment letter confirming active student status during the term you seek support.',
+    formatHint: 'PDF from student portal',
+    category: 'Enrollment',
+  },
+  'Course Registration Schedule': {
+    description:
+      'Your official list of registered courses for the upcoming term, used to confirm required materials and tutoring eligibility.',
+    formatHint: 'PDF or portal screenshot',
+    category: 'Enrollment',
+  },
+  'Booklist or Syllabus': {
+    description:
+      'Required textbooks, access codes, or lab kit list from your course syllabus or campus bookstore portal.',
+    formatHint: 'PDF or screenshot',
+    category: 'Academic',
+  },
+  '1-Page Project Abstract': {
+    description:
+      'A concise one-page overview outlining your research question, methodology, expected outcomes, and project timeline.',
+    formatHint: 'PDF (max 1 page)',
+    category: 'Research',
+  },
+  'Faculty Mentor Endorsement Email': {
+    description:
+      'A brief confirmation email or signed note from your supervising faculty member endorsing your research or capstone project.',
+    formatHint: 'PDF or email screenshot',
+    category: 'Research',
+  },
+};
+
+export function getDocumentGuide(docName: string): DocumentGuide {
+  return (
+    DOCUMENT_DESCRIPTIONS[docName] ?? {
+      description:
+        'Supporting verification document required by the program reviewer to confirm your eligibility and process your request.',
+      formatHint: 'PDF, PNG, or JPG',
+      category: 'Verification',
+    }
+  );
+}

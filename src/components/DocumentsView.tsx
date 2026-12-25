@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CheckCircle2, FileCheck2, FileText, Upload } from 'lucide-react';
+import { CheckCircle2, FileCheck2, FileText, Search, Upload } from 'lucide-react';
+import { getDocumentGuide } from '../data/benefits';
 import { Benefit } from '../types/benefits';
 
 export interface DocumentRecord {
@@ -21,6 +22,7 @@ export function DocumentsView({
   onToggleDocument,
 }: DocumentsViewProps) {
   const [filter, setFilter] = useState<'all' | 'ready' | 'missing'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Collect unique document requirements and which benefits use them
   const docUsageMap = new Map<string, string[]>();
@@ -34,8 +36,12 @@ export function DocumentsView({
 
   const allDocs = Array.from(docUsageMap.entries()).map(([name, usedBy]) => {
     const rec = documents[name];
+    const guide = getDocumentGuide(name);
     return {
       name,
+      description: guide.description,
+      formatHint: guide.formatHint,
+      category: guide.category,
       usedBy,
       uploaded: Boolean(rec?.uploaded),
       fileName: rec?.fileName,
@@ -47,8 +53,13 @@ export function DocumentsView({
   const pct = allDocs.length > 0 ? Math.round((readyCount / allDocs.length) * 100) : 0;
 
   const visibleDocs = allDocs.filter((d) => {
-    if (filter === 'ready') return d.uploaded;
-    if (filter === 'missing') return !d.uploaded;
+    if (filter === 'ready' && !d.uploaded) return false;
+    if (filter === 'missing' && d.uploaded) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const hay = `${d.name} ${d.description} ${d.category} ${d.usedBy.join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
@@ -59,13 +70,14 @@ export function DocumentsView({
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700 dark:bg-violet-950/70 dark:text-violet-300">
               <FileCheck2 className="h-3.5 w-3.5" />
-              Student Document Vault
+              Required Documents
             </span>
             <h1 className="font-display mt-3 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-              Prepare your verification documents
+              Required Documents &amp; Descriptions
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Keep your PDFs and IDs ready once so applying for any benefit takes seconds.
+              Review every required document, what it needs to include, and keep files ready in your
+              vault to speed up applications.
             </p>
           </div>
 
@@ -86,111 +98,162 @@ export function DocumentsView({
           </div>
         </div>
 
-        {/* Filter Pills */}
-        <div className="mt-5 flex gap-2">
-          {(
-            [
-              { id: 'all', label: `All (${allDocs.length})` },
-              { id: 'ready', label: `Ready (${readyCount})` },
-              { id: 'missing', label: `Needed (${allDocs.length - readyCount})` },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                filter === tab.id
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Filter Pills & Search */}
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: 'all', label: `All (${allDocs.length})` },
+                { id: 'ready', label: `Ready (${readyCount})` },
+                { id: 'missing', label: `Needed (${allDocs.length - readyCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  filter === tab.id
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative sm:w-72">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search document name or benefit..."
+              aria-label="Search required documents"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </div>
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {visibleDocs.map((doc) => (
-          <article
-            key={doc.name}
-            className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      {visibleDocs.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            No documents match your search or filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setFilter('all');
+              setSearchQuery('');
+            }}
+            className="mt-4 inline-flex items-center rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700"
           >
-            <div>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
+            Reset filters
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {visibleDocs.map((doc) => (
+            <article
+              key={doc.name}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                        doc.uploaded
+                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {doc.uploaded ? (
+                        <CheckCircle2 className="h-5 w-5" />
+                      ) : (
+                        <FileText className="h-5 w-5" />
+                      )}
+                    </span>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                          {doc.name}
+                        </h2>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="rounded-md bg-violet-50 px-2 py-0.5 font-semibold text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+                          {doc.category}
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {doc.formatHint}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
                   <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       doc.uploaded
-                        ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
-                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                     }`}
                   >
-                    {doc.uploaded ? (
-                      <CheckCircle2 className="h-5 w-5" />
-                    ) : (
-                      <FileText className="h-5 w-5" />
-                    )}
+                    {doc.uploaded ? 'Ready' : 'Needed'}
                   </span>
-                  <div>
-                    <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                      {doc.name}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Used by {doc.usedBy.length} {doc.usedBy.length === 1 ? 'benefit' : 'benefits'}:{' '}
-                      {doc.usedBy.slice(0, 2).join(', ')}
-                      {doc.usedBy.length > 2 ? ` +${doc.usedBy.length - 2} more` : ''}
-                    </p>
-                  </div>
                 </div>
 
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                    doc.uploaded
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                  }`}
-                >
-                  {doc.uploaded ? 'Ready' : 'Needed'}
-                </span>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  {doc.description}
+                </p>
+
+                <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
+                  Used by <strong className="text-slate-700 dark:text-slate-200">{doc.usedBy.length}</strong>{' '}
+                  {doc.usedBy.length === 1 ? 'benefit' : 'benefits'}:{' '}
+                  {doc.usedBy.slice(0, 2).join(', ')}
+                  {doc.usedBy.length > 2 ? ` +${doc.usedBy.length - 2} more` : ''}
+                </p>
+
+                {doc.uploaded && (doc.fileName || doc.updatedAt) && (
+                  <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+                    {doc.fileName && <span className="font-medium">{doc.fileName}</span>}
+                    {doc.fileName && doc.updatedAt && ' · '}
+                    {doc.updatedAt && <span>Updated {doc.updatedAt}</span>}
+                  </div>
+                )}
               </div>
 
-              {doc.uploaded && (doc.fileName || doc.updatedAt) && (
-                <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-                  {doc.fileName && <span className="font-medium">{doc.fileName}</span>}
-                  {doc.fileName && doc.updatedAt && ' · '}
-                  {doc.updatedAt && <span>Updated {doc.updatedAt}</span>}
-                </div>
-              )}
-            </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{doc.uploaded ? 'Replace File' : 'Attach PDF / Photo'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) onToggleDocument(doc.name, file.name);
+                    }}
+                  />
+                </label>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition">
-                <Upload className="h-3.5 w-3.5" />
-                <span>{doc.uploaded ? 'Replace File' : 'Attach PDF / Photo'}</span>
-                <input
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) onToggleDocument(doc.name, file.name);
-                  }}
-                />
-              </label>
-
-              <button
-                type="button"
-                onClick={() => onToggleDocument(doc.name)}
-                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 transition"
-              >
-                {doc.uploaded ? 'Mark as Needed' : 'Mark as Ready'}
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+                <button
+                  type="button"
+                  onClick={() => onToggleDocument(doc.name)}
+                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 transition"
+                >
+                  {doc.uploaded ? 'Mark as Needed' : 'Mark as Ready'}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

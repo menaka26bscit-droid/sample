@@ -13,7 +13,7 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { CATEGORY_META, PILLAR_META } from '../data/benefits';
+import { CATEGORY_META, getDocumentGuide, PILLAR_META } from '../data/benefits';
 import {
   Benefit,
   BenefitApplication,
@@ -325,15 +325,25 @@ export function BenefitDrawer({
                   Required Documents ({benefit.requiredDocuments.length})
                 </h4>
                 <ul className="mt-2.5 space-y-2">
-                  {benefit.requiredDocuments.map((doc) => (
-                    <li
-                      key={doc}
-                      className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200"
-                    >
-                      <FileText className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
-                      <span>{doc}</span>
-                    </li>
-                  ))}
+                  {benefit.requiredDocuments.map((doc) => {
+                    const guide = getDocumentGuide(doc);
+                    return (
+                      <li
+                        key={doc}
+                        className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200"
+                      >
+                        <FileText className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+                        <div className="min-w-0">
+                          <span className="block font-semibold text-slate-900 dark:text-white">
+                            {doc}
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                            {guide.description}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </section>
