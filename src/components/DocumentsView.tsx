@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, FileCheck2, FileText, Search, Upload } from 'lucide-react';
+import { Check, CheckCircle2, ClipboardCheck, FileCheck2, FileText, Search, Upload } from 'lucide-react';
 import { getDocumentGuide } from '../data/benefits';
 import { Benefit } from '../types/benefits';
 
@@ -62,6 +62,16 @@ export function DocumentsView({
     }
     return true;
   });
+
+  // Group all documents by category for the interactive preparation checklist
+  const checklistGroups = Array.from(
+    allDocs.reduce((map, doc) => {
+      const group = map.get(doc.category) ?? [];
+      group.push(doc);
+      map.set(doc.category, group);
+      return map;
+    }, new Map<string, typeof allDocs>())
+  ).sort((a, b) => a[0].localeCompare(b[0]));
 
   return (
     <div className="space-y-6">
@@ -137,6 +147,102 @@ export function DocumentsView({
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
+        </div>
+      </section>
+
+      {/* Interactive Document Preparation Checklist */}
+      <section
+        aria-labelledby="document-checklist-heading"
+        className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+              <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2
+                id="document-checklist-heading"
+                className="font-display text-lg font-bold text-slate-900 dark:text-white"
+              >
+                Document Preparation Checklist
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Check off each document as you gather it. Progress syncs with your Document Vault
+                and benefits applications.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:self-center dark:bg-emerald-950/60 dark:text-emerald-300">
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {readyCount}/{allDocs.length} completed
+          </span>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {checklistGroups.map(([category, groupDocs]) => {
+            const groupReady = groupDocs.filter((d) => d.uploaded).length;
+            const groupPct = Math.round((groupReady / groupDocs.length) * 100);
+            return (
+              <div
+                key={category}
+                className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/30"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                    {category}
+                  </h3>
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    {groupReady}/{groupDocs.length}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    style={{ width: `${groupPct}%` }}
+                  />
+                </div>
+
+                <ul className="mt-3 space-y-2">
+                  {groupDocs.map((doc) => (
+                    <li key={doc.name}>
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={doc.uploaded}
+                        onClick={() => onToggleDocument(doc.name)}
+                        className="flex w-full items-start gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-white dark:hover:bg-slate-800/70"
+                      >
+                        <span
+                          className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition ${
+                            doc.uploaded
+                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'
+                          }`}
+                        >
+                          {doc.uploaded && <Check className="h-3 w-3" aria-hidden="true" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block text-xs font-medium leading-snug ${
+                              doc.uploaded
+                                ? 'text-slate-400 line-through dark:text-slate-500'
+                                : 'text-slate-800 dark:text-slate-200'
+                            }`}
+                          >
+                            {doc.name}
+                          </span>
+                          <span className="block text-[11px] text-slate-400 dark:text-slate-500">
+                            {doc.formatHint}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       </section>
 
