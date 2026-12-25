@@ -117,6 +117,38 @@ const QUIZ_QUESTIONS: QuizQuestion[] = [
       'Grants and scholarships are gift aid that never needs to be repaid, directly reducing out-of-pocket tuition costs and lowering your reliance on student loans.',
     relatedBenefitId: 'first-gen-success-grant',
   },
+  {
+    id: 'q7',
+    topic: 'Housing & Basic Needs',
+    question:
+      'Which document is needed to apply for the Off-Campus Housing & Utilities Relief grant?',
+    options: [
+      'A signed lease agreement or recent utility bill showing your name.',
+      'A high school sports trophy photo.',
+      'A copy of your landlord’s passport.',
+      'A letter of recommendation from a neighbor.',
+    ],
+    correctIndex: 0,
+    explanation:
+      'Uploading page 1 of your active lease or a utility bill confirms your off-campus living address and monthly rent so reviewers can approve your relief stipend.',
+    relatedBenefitId: 'off-campus-housing-stipend',
+  },
+  {
+    id: 'q8',
+    topic: 'Educational Support',
+    question:
+      'How much does it cost an enrolled student to use Peer Tutoring, Writing Center & Study Groups?',
+    options: [
+      '$50 per 30-minute session.',
+      'Free for every actively enrolled student.',
+      'Only available if you have a 4.0 GPA.',
+      '$200 per semester after Financial Aid.',
+    ],
+    correctIndex: 1,
+    explanation:
+      'The Center for Academic Success offers free peer tutoring, writing consultations, and exam prep sessions to every enrolled student regardless of major or income.',
+    relatedBenefitId: 'peer-tutoring-writing-support',
+  },
 ];
 
 interface BenefitsLearningActivityProps {
@@ -219,6 +251,28 @@ export function BenefitsLearningActivity({
         </div>
       </div>
 
+      {/* Simple Instructions */}
+      <div className="grid gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3.5 text-xs text-slate-700 sm:grid-cols-3 dark:border-indigo-900/50 dark:bg-indigo-950/25 dark:text-slate-200">
+        <div className="flex items-center gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+            1
+          </span>
+          <span>Read each multiple-choice question carefully.</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+            2
+          </span>
+          <span>Select one answer option (A, B, C, or D).</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+            3
+          </span>
+          <span>Check the short explanation and continue.</span>
+        </div>
+      </div>
+
       {/* Progress Bar */}
       <div>
         <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -278,6 +332,9 @@ export function BenefitsLearningActivity({
             <h3 className="font-display mt-2.5 text-base sm:text-lg font-bold text-slate-900 dark:text-white">
               {currentQuestion.question}
             </h3>
+            <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+              Choose one answer:
+            </p>
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
