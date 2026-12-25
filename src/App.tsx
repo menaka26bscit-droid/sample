@@ -568,6 +568,8 @@ export function App() {
           <EligibilityView
             profile={profile}
             onChangeProfile={setProfile}
+            benefits={BENEFITS_DATA}
+            eligibilityMap={eligibilityMap}
             eligibleCount={eligibleList.length}
             likelyCount={likelyList.length}
             estimatedAnnualTotal={estimatedAnnualTotal}
@@ -575,6 +577,7 @@ export function App() {
               setOnlyEligible(true);
               setActiveTab('benefits');
             }}
+            onOpenBenefit={setSelectedBenefit}
           />
         )}
 

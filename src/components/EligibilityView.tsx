@@ -1,27 +1,65 @@
-import { CheckCircle2, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { DEFAULT_STUDENT_PROFILE } from '../data/benefits';
-import { EnrollmentStatus, HousingType, IncomeTier, StudentProfile } from '../types/benefits';
+import { useState } from 'react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
+import { DEFAULT_STUDENT_PROFILE, PILLAR_META } from '../data/benefits';
+import {
+  Benefit,
+  EligibilityResult,
+  EligibilityStatus,
+  EnrollmentStatus,
+  HousingType,
+  IncomeTier,
+  StudentProfile,
+} from '../types/benefits';
 
 interface EligibilityViewProps {
   profile: StudentProfile;
   onChangeProfile: (profile: StudentProfile) => void;
+  benefits: Benefit[];
+  eligibilityMap: Map<string, EligibilityResult>;
   eligibleCount: number;
   likelyCount: number;
   estimatedAnnualTotal: number;
   onViewMatchedBenefits: () => void;
+  onOpenBenefit: (benefit: Benefit) => void;
 }
 
 export function EligibilityView({
   profile,
   onChangeProfile,
+  benefits,
+  eligibilityMap,
   eligibleCount,
   likelyCount,
   estimatedAnnualTotal,
   onViewMatchedBenefits,
+  onOpenBenefit,
 }: EligibilityViewProps) {
+  const [resultFilter, setResultFilter] = useState<'all' | EligibilityStatus>('all');
+
   const update = <K extends keyof StudentProfile>(key: K, value: StudentProfile[K]) => {
     onChangeProfile({ ...profile, [key]: value });
   };
+
+  const sortedResults = [...benefits]
+    .map((benefit) => ({
+      benefit,
+      result: eligibilityMap.get(benefit.id)!,
+    }))
+    .filter(({ result }) => result && (resultFilter === 'all' || result.status === resultFilter))
+    .sort((a, b) => {
+      if (b.result.score !== a.result.score) return b.result.score - a.result.score;
+      return b.benefit.estimatedValue - a.benefit.estimatedValue;
+    });
+
+  const checkCriteriaCount = Math.max(0, benefits.length - eligibleCount - likelyCount);
 
   return (
     <div className="space-y-6">
@@ -113,6 +151,31 @@ export function EligibilityView({
                 onChange={(e) => update('major', e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
+            </div>
+          </div>
+
+          {/* Academic Year */}
+          <div>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Academic Year
+            </span>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {(
+                ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate'] as StudentProfile['year'][]
+              ).map((year) => (
+                <button
+                  key={year}
+                  type="button"
+                  onClick={() => update('year', year)}
+                  className={`rounded-xl border px-3 py-2 text-xs sm:text-sm font-medium transition ${
+                    profile.year === year
+                      ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-300'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {year}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -318,6 +381,118 @@ export function EligibilityView({
           </div>
         </section>
       </div>
+
+      {/* Live Eligibility Check Results */}
+      <section
+        aria-labelledby="eligibility-results-heading"
+        className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2
+              id="eligibility-results-heading"
+              className="font-display text-lg font-bold text-slate-900 dark:text-white"
+            >
+              Live Eligibility Results
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Updates automatically as you adjust your details above. Select any program to inspect
+              full requirements.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'all', label: `All (${benefits.length})` },
+                { id: 'eligible', label: `Eligible (${eligibleCount})` },
+                { id: 'likely', label: `Likely (${likelyCount})` },
+                { id: 'check-requirements', label: `Check Criteria (${checkCriteriaCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setResultFilter(tab.id)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  resultFilter === tab.id
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {sortedResults.map(({ benefit, result }) => {
+            const pillarMeta = PILLAR_META[benefit.pillar];
+            return (
+              <article
+                key={benefit.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 transition hover:border-blue-300 hover:bg-white dark:border-slate-800 dark:bg-slate-800/30 dark:hover:border-blue-700"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${pillarMeta.badgeClass}`}
+                    >
+                      {pillarMeta.shortLabel}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        result.status === 'eligible'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : result.status === 'likely'
+                            ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {result.status === 'eligible' ? (
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      {result.score}% match
+                    </span>
+                  </div>
+
+                  <h3 className="font-display mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
+                    {benefit.title}
+                  </h3>
+                  <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {benefit.valueLabel} · {benefit.deadline === 'Rolling' ? 'Rolling' : `Due ${benefit.deadline}`}
+                  </p>
+
+                  <div className="mt-2.5 space-y-1">
+                    {result.metCriteria.length > 0 && (
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                        ✓ {result.metCriteria.length} met
+                      </p>
+                    )}
+                    {result.unmetCriteria.length > 0 && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300 line-clamp-1">
+                        ! {result.unmetCriteria[0]}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenBenefit(benefit)}
+                  className="mt-3.5 inline-flex w-full items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-700 dark:hover:bg-blue-950/50"
+                >
+                  <span>View Details &amp; Apply</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
