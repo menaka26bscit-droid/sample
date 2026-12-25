@@ -148,7 +148,7 @@ export function BenefitCard({
               </>
             ) : (
               <>
-                <span>Check & Apply</span>
+                <span>View Details & Apply</span>
                 <ArrowUpRight className="h-4 w-4" />
               </>
             )}

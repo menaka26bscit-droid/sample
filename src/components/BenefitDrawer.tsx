@@ -7,7 +7,10 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  ListChecks,
   Send,
+  ShieldCheck,
+  Target,
   X,
 } from 'lucide-react';
 import { CATEGORY_META, PILLAR_META } from '../data/benefits';
@@ -151,9 +154,6 @@ export function BenefitDrawer({
             <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">
               Provided by {benefit.provider}
             </p>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              {benefit.fullDescription}
-            </p>
           </div>
 
           {/* Key Stats */}
@@ -186,12 +186,56 @@ export function BenefitDrawer({
             </div>
           </div>
 
-          {/* Eligibility Match Breakdown */}
-          <section className="rounded-2xl border border-slate-200/90 p-4 dark:border-slate-800">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                Your Eligibility Check ({profile.name.split(' ')[0]})
+          {/* Purpose */}
+          <section
+            aria-labelledby="benefit-purpose-heading"
+            className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400">
+                <Target className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h3
+                id="benefit-purpose-heading"
+                className="font-display text-sm font-bold text-slate-900 dark:text-white"
+              >
+                Purpose
               </h3>
+            </div>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              {benefit.fullDescription}
+            </p>
+            {benefit.tags.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {benefit.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Eligibility Requirements & Match Breakdown */}
+          <section
+            aria-labelledby="benefit-eligibility-heading"
+            className="rounded-2xl border border-slate-200/90 p-4 dark:border-slate-800"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <h3
+                  id="benefit-eligibility-heading"
+                  className="font-display text-sm font-bold text-slate-900 dark:text-white"
+                >
+                  Eligibility Requirements
+                </h3>
+              </div>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   eligibility.status === 'eligible'
@@ -205,64 +249,94 @@ export function BenefitDrawer({
               </span>
             </div>
 
-            <ul className="mt-3 space-y-2">
-              {eligibility.metCriteria.map((item) => (
+            <ul className="mt-3 space-y-1.5 border-b border-slate-100 pb-3 dark:border-slate-800">
+              {benefit.eligibilityCriteriaLabels.map((criterion) => (
                 <li
-                  key={item}
-                  className="flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-300"
+                  key={criterion}
+                  className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{item}</span>
-                </li>
-              ))}
-              {eligibility.unmetCriteria.map((item) => (
-                <li
-                  key={item}
-                  className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-300"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{item}</span>
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" />
+                  <span>{criterion}</span>
                 </li>
               ))}
             </ul>
+
+            <div className="mt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                Your Check ({profile.name.split(' ')[0]})
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {eligibility.metCriteria.map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-300"
+                  >
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+                {eligibility.unmetCriteria.map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-300"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
 
-          {/* Application Form or Steps */}
+          {/* Application Form or Procedure */}
           {!showApplyForm ? (
-            <>
-              <section>
-                <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                  Required Documents
+            <section
+              aria-labelledby="benefit-procedure-heading"
+              className="rounded-2xl border border-slate-200/90 p-4 dark:border-slate-800 space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-950/70 dark:text-violet-400">
+                  <ListChecks className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <h3
+                  id="benefit-procedure-heading"
+                  className="font-display text-sm font-bold text-slate-900 dark:text-white"
+                >
+                  Application Procedure
                 </h3>
+              </div>
+
+              <ol className="space-y-2.5">
+                {benefit.steps.map((step, index) => (
+                  <li
+                    key={step}
+                    className="flex items-start gap-3 text-sm text-slate-600 dark:text-slate-300"
+                  >
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+                      {index + 1}
+                    </span>
+                    <span className="pt-0.5">{step}</span>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                <h4 className="font-display text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Required Documents ({benefit.requiredDocuments.length})
+                </h4>
                 <ul className="mt-2.5 space-y-2">
                   {benefit.requiredDocuments.map((doc) => (
                     <li
                       key={doc}
                       className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200"
                     >
-                      <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      <FileText className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
                       <span>{doc}</span>
                     </li>
                   ))}
                 </ul>
-              </section>
-
-              <section>
-                <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                  How It Works
-                </h3>
-                <ol className="mt-2.5 space-y-2.5">
-                  {benefit.steps.map((step, index) => (
-                    <li key={step} className="flex items-start gap-3 text-sm text-slate-600 dark:text-slate-300">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
-                        {index + 1}
-                      </span>
-                      <span className="pt-0.5">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            </>
+              </div>
+            </section>
           ) : (
             <section className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-900/60 dark:bg-blue-950/20 space-y-4">
               <div>
