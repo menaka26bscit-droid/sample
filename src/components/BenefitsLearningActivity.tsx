@@ -154,11 +154,13 @@ const QUIZ_QUESTIONS: QuizQuestion[] = [
 interface BenefitsLearningActivityProps {
   benefits: Benefit[];
   onOpenBenefit: (benefit: Benefit) => void;
+  onQuizComplete?: (score: number, totalQuestions: number) => void;
 }
 
 export function BenefitsLearningActivity({
   benefits,
   onOpenBenefit,
+  onQuizComplete,
 }: BenefitsLearningActivityProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -193,6 +195,7 @@ export function BenefitsLearningActivity({
   const handleNext = () => {
     if (currentIndex + 1 >= QUIZ_QUESTIONS.length) {
       setIsComplete(true);
+      onQuizComplete?.(score, QUIZ_QUESTIONS.length);
     } else {
       setCurrentIndex((prev) => prev + 1);
       setSelectedOption(null);

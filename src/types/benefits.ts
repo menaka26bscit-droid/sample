@@ -116,3 +116,12 @@ export interface FaqItem {
   answer: string;
   topic: string;
 }
+
+export interface QuizProgress {
+  completed: boolean;
+  attempts: number;
+  lastScore: number;
+  bestScore: number;
+  totalQuestions: number;
+  lastCompletedAt?: string;
+}

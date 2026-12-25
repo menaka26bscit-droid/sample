@@ -14,12 +14,14 @@ interface ActivitiesViewProps {
   activities: ActivityEntry[];
   benefits: Benefit[];
   onOpenBenefit: (benefit: Benefit) => void;
+  onQuizComplete?: (score: number, totalQuestions: number) => void;
 }
 
 export function ActivitiesView({
   activities,
   benefits,
   onOpenBenefit,
+  onQuizComplete,
 }: ActivitiesViewProps) {
   const upcomingDeadlines = benefits
     .filter((b) => typeof b.daysUntilDeadline === 'number')
@@ -42,7 +44,11 @@ export function ActivitiesView({
         </p>
       </section>
 
-      <BenefitsLearningActivity benefits={benefits} onOpenBenefit={onOpenBenefit} />
+      <BenefitsLearningActivity
+        benefits={benefits}
+        onOpenBenefit={onOpenBenefit}
+        onQuizComplete={onQuizComplete}
+      />
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Recent Activity Feed */}

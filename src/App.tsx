@@ -26,6 +26,7 @@ import {
   BenefitCategory,
   BenefitPillar,
   EligibilityResult,
+  QuizProgress,
   RegisteredAccount,
   StudentProfile,
 } from './types/benefits';
@@ -142,6 +143,16 @@ export function App() {
     'eduvia_activities',
     INITIAL_ACTIVITIES
   );
+  const [quizProgress, setQuizProgress] = useLocalStorage<QuizProgress>(
+    'eduvia_quiz_progress',
+    {
+      completed: false,
+      attempts: 0,
+      lastScore: 0,
+      bestScore: 0,
+      totalQuestions: 8,
+    }
+  );
 
   // Discover filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -169,6 +180,25 @@ export function App() {
     const timer = window.setTimeout(() => setToastMessage(null), 3200);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  const handleQuizComplete = (score: number, totalQuestions: number) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setQuizProgress((prev) => ({
+      completed: true,
+      attempts: prev.attempts + 1,
+      lastScore: score,
+      bestScore: Math.max(prev.bestScore, score),
+      totalQuestions,
+      lastCompletedAt: today,
+    }));
+    const pct = Math.round((score / totalQuestions) * 100);
+    logActivity(
+      `Completed Student Benefits Awareness Quiz (${pct}%)`,
+      `Scored ${score} out of ${totalQuestions} questions.`,
+      'profile'
+    );
+    setToastMessage(`Quiz completed! Scored ${score}/${totalQuestions} (${pct}%)`);
+  };
 
   const logActivity = (
     title: string,
@@ -594,6 +624,7 @@ export function App() {
             activities={activities}
             benefits={BENEFITS_DATA}
             onOpenBenefit={setSelectedBenefit}
+            onQuizComplete={handleQuizComplete}
           />
         )}
 
@@ -601,12 +632,16 @@ export function App() {
           <ProgressView
             applications={applications}
             benefits={BENEFITS_DATA}
+            activities={activities}
+            quizProgress={quizProgress}
             readyDocsCount={readyDocsCount}
             totalDocsCount={uniqueDocNames.length}
             eligibleCount={eligibleList.length}
             onOpenBenefit={setSelectedBenefit}
             onWithdrawApplication={handleWithdrawApplication}
             onExploreBenefits={() => setActiveTab('benefits')}
+            onOpenActivities={() => setActiveTab('activities')}
+            onOpenDocuments={() => setActiveTab('documents')}
           />
         )}
 
