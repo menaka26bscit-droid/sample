@@ -1,5 +1,6 @@
 import { Activity, ArrowRight, Calendar, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import { Benefit } from '../types/benefits';
+import { BenefitsLearningActivity } from './BenefitsLearningActivity';
 
 export interface ActivityEntry {
   id: string;
@@ -40,6 +41,8 @@ export function ActivitiesView({
           deadlines.
         </p>
       </section>
+
+      <BenefitsLearningActivity benefits={benefits} onOpenBenefit={onOpenBenefit} />
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Recent Activity Feed */}
