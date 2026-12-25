@@ -93,9 +93,22 @@ export function DiscoverView({
       const elig = eligibilityMap.get(b.id);
       if (onlyEligible && elig?.status !== 'eligible') return false;
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const hay = `${b.title} ${b.provider} ${b.shortDescription} ${PILLAR_META[b.pillar].label} ${b.tags.join(' ')}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const tokens = searchQuery.toLowerCase().trim().split(/\s+/);
+        const hay = [
+          b.title,
+          b.provider,
+          b.shortDescription,
+          b.fullDescription,
+          PILLAR_META[b.pillar].label,
+          CATEGORY_META[b.category].label,
+          ...b.tags,
+          ...b.requiredDocuments,
+          ...b.steps,
+          ...b.eligibilityCriteriaLabels,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!tokens.every((token) => hay.includes(token))) return false;
       }
       return true;
     })
@@ -203,11 +216,11 @@ export function DiscoverView({
         }
       />
 
-      {/* Mobile / Tablet Search + Filter Controls */}
+      {/* Search + Filter Controls */}
       <section className="space-y-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {/* Mobile Search Input */}
-          <div className="relative flex-1 lg:hidden">
+          {/* Keyword Search Input (visible on all screen sizes) */}
+          <div className="relative flex-1 sm:max-w-md">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
@@ -216,8 +229,8 @@ export function DiscoverView({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search grants, housing, tech, transit..."
-              aria-label="Search benefits"
+              placeholder="Search keywords (e.g. scholarship, rent, laptop, tutoring)..."
+              aria-label="Search benefits by keyword"
               className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
             />
             {searchQuery && (
@@ -225,7 +238,7 @@ export function DiscoverView({
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -264,6 +277,32 @@ export function DiscoverView({
               </select>
             </div>
           </div>
+        </div>
+
+        {/* Quick Keyword Suggestions */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mr-1">
+            Popular:
+          </span>
+          {['Scholarship', 'Housing', 'Laptop', 'Transit', 'Wellness', 'Tutoring', 'Rolling'].map(
+            (keyword) => {
+              const isSelected = searchQuery.trim().toLowerCase() === keyword.toLowerCase();
+              return (
+                <button
+                  key={keyword}
+                  type="button"
+                  onClick={() => onSearchChange(isSelected ? '' : keyword)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    isSelected
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-blue-700'
+                  }`}
+                >
+                  {keyword}
+                </button>
+              );
+            }
+          )}
         </div>
 
         {/* Pillar Pills */}
@@ -312,19 +351,44 @@ export function DiscoverView({
         </div>
       </section>
 
-      {selectedPillar !== 'all' && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/60 px-4 py-2.5 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
+      {(selectedPillar !== 'all' || searchQuery.trim()) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/60 px-4 py-2.5 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
           <span className="font-medium text-slate-700 dark:text-slate-200">
-            Showing <strong>{PILLAR_META[selectedPillar].label}</strong> · {filtered.length}{' '}
-            {filtered.length === 1 ? 'program' : 'programs'}
+            Found <strong>{filtered.length}</strong>{' '}
+            {filtered.length === 1 ? 'benefit' : 'benefits'}
+            {searchQuery.trim() && (
+              <>
+                {' '}
+                matching &ldquo;<strong>{searchQuery.trim()}</strong>&rdquo;
+              </>
+            )}
+            {selectedPillar !== 'all' && (
+              <>
+                {' '}
+                in <strong>{PILLAR_META[selectedPillar].label}</strong>
+              </>
+            )}
           </span>
-          <button
-            type="button"
-            onClick={() => onSelectPillar('all')}
-            className="font-semibold text-blue-700 hover:underline dark:text-blue-300"
-          >
-            Clear pillar
-          </button>
+          <div className="flex items-center gap-3">
+            {searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="font-semibold text-blue-700 hover:underline dark:text-blue-300"
+              >
+                Clear search
+              </button>
+            )}
+            {selectedPillar !== 'all' && (
+              <button
+                type="button"
+                onClick={() => onSelectPillar('all')}
+                className="font-semibold text-blue-700 hover:underline dark:text-blue-300"
+              >
+                Clear pillar
+              </button>
+            )}
+          </div>
         </div>
       )}
 
