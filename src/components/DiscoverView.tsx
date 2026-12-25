@@ -86,32 +86,50 @@ export function DiscoverView({
   ).length;
   const activeAppsCount = applicationsMap.size;
 
-  const filtered = benefits
-    .filter((b) => {
-      if (selectedCategory !== 'all' && b.category !== selectedCategory) return false;
-      if (selectedPillar !== 'all' && b.pillar !== selectedPillar) return false;
-      const elig = eligibilityMap.get(b.id);
-      if (onlyEligible && elig?.status !== 'eligible') return false;
-      if (searchQuery.trim()) {
-        const tokens = searchQuery.toLowerCase().trim().split(/\s+/);
-        const hay = [
-          b.title,
-          b.provider,
-          b.shortDescription,
-          b.fullDescription,
-          PILLAR_META[b.pillar].label,
-          CATEGORY_META[b.category].label,
-          ...b.tags,
-          ...b.requiredDocuments,
-          ...b.steps,
-          ...b.eligibilityCriteriaLabels,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!tokens.every((token) => hay.includes(token))) return false;
-      }
-      return true;
-    })
+  const matchesSearch = (b: Benefit) => {
+    if (!searchQuery.trim()) return true;
+    const tokens = searchQuery.toLowerCase().trim().split(/\s+/);
+    const hay = [
+      b.title,
+      b.provider,
+      b.shortDescription,
+      b.fullDescription,
+      PILLAR_META[b.pillar].label,
+      CATEGORY_META[b.category].label,
+      ...b.tags,
+      ...b.requiredDocuments,
+      ...b.steps,
+      ...b.eligibilityCriteriaLabels,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return tokens.every((token) => hay.includes(token));
+  };
+
+  const baseForCategories = benefits.filter((b) => {
+    if (selectedPillar !== 'all' && b.pillar !== selectedPillar) return false;
+    if (onlyEligible && eligibilityMap.get(b.id)?.status !== 'eligible') return false;
+    return matchesSearch(b);
+  });
+
+  const baseForPillars = benefits.filter((b) => {
+    if (selectedCategory !== 'all' && b.category !== selectedCategory) return false;
+    if (onlyEligible && eligibilityMap.get(b.id)?.status !== 'eligible') return false;
+    return matchesSearch(b);
+  });
+
+  const getCategoryCount = (cat: 'all' | BenefitCategory) =>
+    cat === 'all'
+      ? baseForCategories.length
+      : baseForCategories.filter((b) => b.category === cat).length;
+
+  const getPillarCount = (pillar: 'all' | BenefitPillar) =>
+    pillar === 'all'
+      ? baseForPillars.length
+      : baseForPillars.filter((b) => b.pillar === pillar).length;
+
+  const filtered = baseForCategories
+    .filter((b) => selectedCategory === 'all' || b.category === selectedCategory)
     .sort((a, b) => {
       if (sortBy === 'value') return b.estimatedValue - a.estimatedValue;
       if (sortBy === 'deadline') {
@@ -306,52 +324,84 @@ export function DiscoverView({
         </div>
 
         {/* Pillar Pills */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-          {(['all', ...PILLAR_ORDER] as ('all' | BenefitPillar)[]).map((pillar) => {
-            const isActive = selectedPillar === pillar;
-            const Icon = pillar === 'all' ? null : PILLAR_ICONS[pillar];
-            return (
-              <button
-                key={pillar}
-                type="button"
-                onClick={() => onSelectPillar(pillar)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs sm:text-sm font-medium transition ${
-                  isActive
-                    ? 'border-slate-900 bg-slate-900 text-white shadow-xs dark:border-white dark:bg-white dark:text-slate-900'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700'
-                }`}
-              >
-                {Icon && <Icon className="h-3.5 w-3.5" />}
-                <span>{pillar === 'all' ? 'All Pillars' : PILLAR_META[pillar].label}</span>
-              </button>
-            );
-          })}
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            Filter by Pillar
+          </span>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Filter benefits by pillar">
+            {(['all', ...PILLAR_ORDER] as ('all' | BenefitPillar)[]).map((pillar) => {
+              const isActive = selectedPillar === pillar;
+              const Icon = pillar === 'all' ? null : PILLAR_ICONS[pillar];
+              const count = getPillarCount(pillar);
+              return (
+                <button
+                  key={pillar}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onSelectPillar(pillar)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs sm:text-sm font-medium transition ${
+                    isActive
+                      ? 'border-slate-900 bg-slate-900 text-white shadow-xs dark:border-white dark:bg-white dark:text-slate-900'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+                  <span>{pillar === 'all' ? 'All Pillars' : PILLAR_META[pillar].label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                      isActive
+                        ? 'bg-white/20 text-white dark:bg-slate-900/15 dark:text-slate-900'
+                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Category Pills */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-          {CATEGORIES.map((cat) => {
-            const isActive = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => onSelectCategory(cat)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs sm:text-sm font-medium transition ${
-                  isActive
-                    ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700'
-                }`}
-              >
-                {cat !== 'all' && <CategoryIcon category={cat} className="h-3.5 w-3.5" />}
-                <span>{cat === 'all' ? 'All Benefits' : CATEGORY_META[cat].label}</span>
-              </button>
-            );
-          })}
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            Filter by Category
+          </span>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Filter benefits by category">
+            {CATEGORIES.map((cat) => {
+              const isActive = selectedCategory === cat;
+              const count = getCategoryCount(cat);
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onSelectCategory(cat)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs sm:text-sm font-medium transition ${
+                    isActive
+                      ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  {cat !== 'all' && <CategoryIcon category={cat} className="h-3.5 w-3.5" />}
+                  <span>{cat === 'all' ? 'All Categories' : CATEGORY_META[cat].label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                      isActive
+                        ? 'bg-white/25 text-white'
+                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {(selectedPillar !== 'all' || searchQuery.trim()) && (
+      {(selectedCategory !== 'all' || selectedPillar !== 'all' || searchQuery.trim()) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/60 px-4 py-2.5 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
           <span className="font-medium text-slate-700 dark:text-slate-200">
             Found <strong>{filtered.length}</strong>{' '}
@@ -368,8 +418,14 @@ export function DiscoverView({
                 in <strong>{PILLAR_META[selectedPillar].label}</strong>
               </>
             )}
+            {selectedCategory !== 'all' && (
+              <>
+                {' '}
+                · <strong>{CATEGORY_META[selectedCategory].label}</strong>
+              </>
+            )}
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {searchQuery.trim() && (
               <button
                 type="button"
@@ -386,6 +442,15 @@ export function DiscoverView({
                 className="font-semibold text-blue-700 hover:underline dark:text-blue-300"
               >
                 Clear pillar
+              </button>
+            )}
+            {selectedCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => onSelectCategory('all')}
+                className="font-semibold text-blue-700 hover:underline dark:text-blue-300"
+              >
+                Clear category
               </button>
             )}
           </div>
