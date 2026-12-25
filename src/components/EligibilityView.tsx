@@ -42,24 +42,54 @@ export function EligibilityView({
   onViewMatchedBenefits,
   onOpenBenefit,
 }: EligibilityViewProps) {
-  const [resultFilter, setResultFilter] = useState<'all' | EligibilityStatus>('all');
+  const [resultFilter, setResultFilter] = useState<'suitable' | 'all' | EligibilityStatus>(
+    'suitable'
+  );
 
   const update = <K extends keyof StudentProfile>(key: K, value: StudentProfile[K]) => {
     onChangeProfile({ ...profile, [key]: value });
   };
+
+  const suitableCount = eligibleCount + likelyCount;
 
   const sortedResults = [...benefits]
     .map((benefit) => ({
       benefit,
       result: eligibilityMap.get(benefit.id)!,
     }))
-    .filter(({ result }) => result && (resultFilter === 'all' || result.status === resultFilter))
+    .filter(({ result }) => {
+      if (!result) return false;
+      if (resultFilter === 'all') return true;
+      if (resultFilter === 'suitable') {
+        return result.status === 'eligible' || result.status === 'likely';
+      }
+      return result.status === resultFilter;
+    })
     .sort((a, b) => {
       if (b.result.score !== a.result.score) return b.result.score - a.result.score;
       return b.benefit.estimatedValue - a.benefit.estimatedValue;
     });
 
-  const checkCriteriaCount = Math.max(0, benefits.length - eligibleCount - likelyCount);
+  const checkCriteriaCount = Math.max(0, benefits.length - suitableCount);
+
+  const enrollmentLabel =
+    profile.enrollment === 'full-time'
+      ? 'Full-Time'
+      : profile.enrollment === 'part-time'
+        ? 'Part-Time'
+        : 'Graduate';
+  const housingLabel =
+    profile.housing === 'on-campus'
+      ? 'On-Campus'
+      : profile.housing === 'off-campus'
+        ? 'Off-Campus'
+        : 'Commuter';
+  const incomeLabel =
+    profile.incomeTier === 'low'
+      ? 'High Need'
+      : profile.incomeTier === 'moderate'
+        ? 'Moderate Need'
+        : 'Standard';
 
   return (
     <div className="space-y-6">
@@ -382,7 +412,7 @@ export function EligibilityView({
         </section>
       </div>
 
-      {/* Live Eligibility Check Results */}
+      {/* Suitable Benefits Based on Eligibility */}
       <section
         aria-labelledby="eligibility-results-heading"
         className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4"
@@ -393,21 +423,22 @@ export function EligibilityView({
               id="eligibility-results-heading"
               className="font-display text-lg font-bold text-slate-900 dark:text-white"
             >
-              Live Eligibility Results
+              Suitable Benefits Based on Your Eligibility
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Updates automatically as you adjust your details above. Select any program to inspect
-              full requirements.
+              Matched to your {profile.year} · {enrollmentLabel} · {housingLabel} · GPA{' '}
+              {profile.gpa.toFixed(2)} · {incomeLabel} profile.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                { id: 'all', label: `All (${benefits.length})` },
+                { id: 'suitable', label: `Suitable (${suitableCount})` },
                 { id: 'eligible', label: `Eligible (${eligibleCount})` },
                 { id: 'likely', label: `Likely (${likelyCount})` },
                 { id: 'check-requirements', label: `Check Criteria (${checkCriteriaCount})` },
+                { id: 'all', label: `All (${benefits.length})` },
               ] as const
             ).map((tab) => (
               <button
@@ -426,6 +457,23 @@ export function EligibilityView({
           </div>
         </div>
 
+        {sortedResults.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center dark:border-slate-700 dark:bg-slate-800/30">
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              No benefits match this filter with your current details.
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Update your eligibility information above or browse all available programs.
+            </p>
+            <button
+              type="button"
+              onClick={() => setResultFilter('all')}
+              className="mt-4 inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              Show All {benefits.length} Benefits
+            </button>
+          </div>
+        ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {sortedResults.map(({ benefit, result }) => {
             const pillarMeta = PILLAR_META[benefit.pillar];
@@ -468,8 +516,8 @@ export function EligibilityView({
 
                   <div className="mt-2.5 space-y-1">
                     {result.metCriteria.length > 0 && (
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                        ✓ {result.metCriteria.length} met
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300 line-clamp-1">
+                        ✓ {result.metCriteria[0]}
                       </p>
                     )}
                     {result.unmetCriteria.length > 0 && (
@@ -492,6 +540,7 @@ export function EligibilityView({
             );
           })}
         </div>
+        )}
       </section>
     </div>
   );
