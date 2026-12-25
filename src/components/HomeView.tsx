@@ -21,6 +21,7 @@ import { CATEGORY_META } from '../data/benefits';
 import {
   Benefit,
   BenefitApplication,
+  BenefitPillar,
   EligibilityResult,
   StudentProfile,
 } from '../types/benefits';
@@ -28,6 +29,7 @@ import { formatCurrency } from '../utils/eligibility';
 import { ActivityEntry } from './ActivitiesView';
 import { CategoryIcon } from './CategoryIcon';
 import { NavTab } from './Header';
+import { StudentBenefitsSection } from './StudentBenefitsSection';
 
 interface HomeViewProps {
   profile: StudentProfile;
@@ -45,6 +47,7 @@ interface HomeViewProps {
   totalDocsCount: number;
   applications: BenefitApplication[];
   onNavigate: (tab: NavTab) => void;
+  onSelectPillar: (pillar: BenefitPillar) => void;
   onToggleSave: (id: string) => void;
   onOpenBenefit: (benefit: Benefit) => void;
   onLogout: () => void;
@@ -66,6 +69,7 @@ export function HomeView({
   totalDocsCount,
   applications,
   onNavigate,
+  onSelectPillar,
   onToggleSave,
   onOpenBenefit,
   onLogout,
@@ -487,6 +491,12 @@ export function HomeView({
           </button>
         </section>
       </div>
+
+      <StudentBenefitsSection
+        benefits={benefits}
+        eligibilityMap={eligibilityMap}
+        onSelectPillar={onSelectPillar}
+      />
 
       {/* Quick Navigation Strip */}
       <section aria-label="Workspace sections" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

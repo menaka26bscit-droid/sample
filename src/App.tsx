@@ -24,6 +24,7 @@ import {
   Benefit,
   BenefitApplication,
   BenefitCategory,
+  BenefitPillar,
   EligibilityResult,
   RegisteredAccount,
   StudentProfile,
@@ -144,6 +145,7 @@ export function App() {
 
   // Discover filters
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPillar, setSelectedPillar] = useState<'all' | BenefitPillar>('all');
   const [selectedCategory, setSelectedCategory] = useState<'all' | BenefitCategory>('all');
   const [onlyEligible, setOnlyEligible] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('match');
@@ -528,6 +530,10 @@ export function App() {
                 totalDocsCount={uniqueDocNames.length}
                 applications={applications}
                 onNavigate={setActiveTab}
+                onSelectPillar={(pillar) => {
+                  setSelectedPillar(pillar);
+                  setActiveTab('benefits');
+                }}
                 onToggleSave={toggleSave}
                 onOpenBenefit={setSelectedBenefit}
                 onLogout={handleLogout}
@@ -545,6 +551,8 @@ export function App() {
             onSearchChange={setSearchQuery}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
+            selectedPillar={selectedPillar}
+            onSelectPillar={setSelectedPillar}
             onlyEligible={onlyEligible}
             onToggleOnlyEligible={() => setOnlyEligible((prev) => !prev)}
             sortBy={sortBy}

@@ -8,17 +8,19 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { CATEGORY_META } from '../data/benefits';
+import { CATEGORY_META, PILLAR_META, PILLAR_ORDER } from '../data/benefits';
 import {
   Benefit,
   BenefitApplication,
   BenefitCategory,
+  BenefitPillar,
   EligibilityResult,
   StudentProfile,
 } from '../types/benefits';
 import { formatCurrency, formatEnrollment, formatHousing } from '../utils/eligibility';
 import { BenefitCard } from './BenefitCard';
 import { CategoryIcon } from './CategoryIcon';
+import { PILLAR_ICONS, StudentBenefitsSection } from './StudentBenefitsSection';
 
 export type SortOption = 'match' | 'value' | 'deadline';
 
@@ -32,6 +34,8 @@ interface DiscoverViewProps {
   onSearchChange: (q: string) => void;
   selectedCategory: 'all' | BenefitCategory;
   onSelectCategory: (cat: 'all' | BenefitCategory) => void;
+  selectedPillar: 'all' | BenefitPillar;
+  onSelectPillar: (pillar: 'all' | BenefitPillar) => void;
   onlyEligible: boolean;
   onToggleOnlyEligible: () => void;
   sortBy: SortOption;
@@ -62,6 +66,8 @@ export function DiscoverView({
   onSearchChange,
   selectedCategory,
   onSelectCategory,
+  selectedPillar,
+  onSelectPillar,
   onlyEligible,
   onToggleOnlyEligible,
   sortBy,
@@ -83,11 +89,12 @@ export function DiscoverView({
   const filtered = benefits
     .filter((b) => {
       if (selectedCategory !== 'all' && b.category !== selectedCategory) return false;
+      if (selectedPillar !== 'all' && b.pillar !== selectedPillar) return false;
       const elig = eligibilityMap.get(b.id);
       if (onlyEligible && elig?.status !== 'eligible') return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const hay = `${b.title} ${b.provider} ${b.shortDescription} ${b.tags.join(' ')}`.toLowerCase();
+        const hay = `${b.title} ${b.provider} ${b.shortDescription} ${PILLAR_META[b.pillar].label} ${b.tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -187,6 +194,15 @@ export function DiscoverView({
         </div>
       </section>
 
+      <StudentBenefitsSection
+        benefits={benefits}
+        eligibilityMap={eligibilityMap}
+        selectedPillar={selectedPillar}
+        onSelectPillar={(pillar) =>
+          onSelectPillar(selectedPillar === pillar ? 'all' : pillar)
+        }
+      />
+
       {/* Mobile / Tablet Search + Filter Controls */}
       <section className="space-y-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -250,6 +266,29 @@ export function DiscoverView({
           </div>
         </div>
 
+        {/* Pillar Pills */}
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          {(['all', ...PILLAR_ORDER] as ('all' | BenefitPillar)[]).map((pillar) => {
+            const isActive = selectedPillar === pillar;
+            const Icon = pillar === 'all' ? null : PILLAR_ICONS[pillar];
+            return (
+              <button
+                key={pillar}
+                type="button"
+                onClick={() => onSelectPillar(pillar)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs sm:text-sm font-medium transition ${
+                  isActive
+                    ? 'border-slate-900 bg-slate-900 text-white shadow-xs dark:border-white dark:bg-white dark:text-slate-900'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700'
+                }`}
+              >
+                {Icon && <Icon className="h-3.5 w-3.5" />}
+                <span>{pillar === 'all' ? 'All Pillars' : PILLAR_META[pillar].label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Category Pills */}
         <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
           {CATEGORIES.map((cat) => {
@@ -273,6 +312,22 @@ export function DiscoverView({
         </div>
       </section>
 
+      {selectedPillar !== 'all' && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/60 px-4 py-2.5 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
+          <span className="font-medium text-slate-700 dark:text-slate-200">
+            Showing <strong>{PILLAR_META[selectedPillar].label}</strong> · {filtered.length}{' '}
+            {filtered.length === 1 ? 'program' : 'programs'}
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectPillar('all')}
+            className="font-semibold text-blue-700 hover:underline dark:text-blue-300"
+          >
+            Clear pillar
+          </button>
+        </div>
+      )}
+
       {/* Results Grid */}
       {filtered.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
@@ -288,6 +343,7 @@ export function DiscoverView({
             onClick={() => {
               onSearchChange('');
               onSelectCategory('all');
+              onSelectPillar('all');
               if (onlyEligible) onToggleOnlyEligible();
             }}
             className="mt-5 inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"

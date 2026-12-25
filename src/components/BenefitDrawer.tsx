@@ -10,7 +10,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
-import { CATEGORY_META } from '../data/benefits';
+import { CATEGORY_META, PILLAR_META } from '../data/benefits';
 import {
   Benefit,
   BenefitApplication,
@@ -18,6 +18,7 @@ import {
   StudentProfile,
 } from '../types/benefits';
 import { CategoryIcon } from './CategoryIcon';
+import { PILLAR_ICONS } from './StudentBenefitsSection';
 
 interface BenefitDrawerProps {
   benefit: Benefit | null;
@@ -70,6 +71,8 @@ export function BenefitDrawer({
   if (!benefit || !eligibility) return null;
 
   const categoryMeta = CATEGORY_META[benefit.category];
+  const pillarMeta = PILLAR_META[benefit.pillar];
+  const PillarIcon = PILLAR_ICONS[benefit.pillar];
 
   const toggleDoc = (doc: string) => {
     setCheckedDocs((prev) =>
@@ -94,13 +97,21 @@ export function BenefitDrawer({
     >
       <div className="flex max-h-[92vh] sm:max-h-screen sm:h-full w-full sm:max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-none sm:rounded-l-3xl bg-white shadow-2xl dark:bg-slate-900">
         {/* Top Bar */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${categoryMeta.badgeClass}`}
-          >
-            <CategoryIcon category={benefit.category} className="h-3.5 w-3.5" />
-            <span>{categoryMeta.label}</span>
-          </span>
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${pillarMeta.badgeClass}`}
+            >
+              <PillarIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{pillarMeta.shortLabel}</span>
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${categoryMeta.badgeClass}`}
+            >
+              <CategoryIcon category={benefit.category} className="h-3.5 w-3.5" />
+              <span>{categoryMeta.label}</span>
+            </span>
+          </div>
 
           <div className="flex items-center gap-2">
             <button

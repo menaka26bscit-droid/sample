@@ -6,6 +6,11 @@ export type BenefitCategory =
   | 'health'
   | 'books';
 
+export type BenefitPillar =
+  | 'scholarships'
+  | 'financial-assistance'
+  | 'educational-support';
+
 export type EnrollmentStatus = 'full-time' | 'part-time' | 'graduate';
 
 export type HousingType = 'on-campus' | 'off-campus' | 'commuter';
@@ -62,6 +67,7 @@ export interface Benefit {
   title: string;
   provider: string;
   category: BenefitCategory;
+  pillar: BenefitPillar;
   shortDescription: string;
   fullDescription: string;
   estimatedValue: number;

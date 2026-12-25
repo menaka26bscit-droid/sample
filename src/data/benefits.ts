@@ -1,4 +1,11 @@
-import { Benefit, FaqItem, GuideArticle, StudentProfile, BenefitApplication } from '../types/benefits';
+import {
+  Benefit,
+  BenefitPillar,
+  FaqItem,
+  GuideArticle,
+  StudentProfile,
+  BenefitApplication,
+} from '../types/benefits';
 
 export const DEFAULT_STUDENT_PROFILE: StudentProfile = {
   name: 'Maya Patel',
@@ -62,12 +69,82 @@ export const CATEGORY_META: Record<
   },
 };
 
+export const PILLAR_ORDER: BenefitPillar[] = [
+  'scholarships',
+  'financial-assistance',
+  'educational-support',
+];
+
+export const PILLAR_META: Record<
+  BenefitPillar,
+  {
+    label: string;
+    shortLabel: string;
+    description: string;
+    highlights: string[];
+    accentClass: string;
+    badgeClass: string;
+    iconClass: string;
+    ctaLabel: string;
+  }
+> = {
+  scholarships: {
+    label: 'Scholarships',
+    shortLabel: 'Scholarships',
+    description:
+      'Merit-, need-, and identity-based awards that fund tuition, research, and academic milestones without repayment.',
+    highlights: [
+      'Renewable tuition and first-generation awards',
+      'Merit stipends for research and conferences',
+      'Priority deadlines with FAFSA / aid summary',
+    ],
+    accentClass: 'text-blue-600 dark:text-blue-400',
+    badgeClass:
+      'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/70',
+    iconClass: 'bg-blue-50 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400',
+    ctaLabel: 'Explore Scholarships',
+  },
+  'financial-assistance': {
+    label: 'Financial Assistance',
+    shortLabel: 'Financial Aid',
+    description:
+      'Grants, micro-grants, and relief programs that cover housing, meals, transit, and essential care costs.',
+    highlights: [
+      'Housing, utility, and meal security relief',
+      'Free transit passes and wellness copay waivers',
+      'Rolling emergency support with fast turnaround',
+    ],
+    accentClass: 'text-emerald-600 dark:text-emerald-400',
+    badgeClass:
+      'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
+    iconClass: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400',
+    ctaLabel: 'Explore Financial Assistance',
+  },
+  'educational-support': {
+    label: 'Educational Support',
+    shortLabel: 'Academic Support',
+    description:
+      'Learning resources, hardware, software, and course materials that help you thrive in every class.',
+    highlights: [
+      'Laptop, software, and cloud license allowances',
+      'Textbook, access code, and lab kit stipends',
+      'Peer tutoring, writing center, and study support',
+    ],
+    accentClass: 'text-violet-600 dark:text-violet-400',
+    badgeClass:
+      'bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70',
+    iconClass: 'bg-violet-50 text-violet-600 dark:bg-violet-950/70 dark:text-violet-400',
+    ctaLabel: 'Explore Educational Support',
+  },
+};
+
 export const BENEFITS_DATA: Benefit[] = [
   {
     id: 'first-gen-success-grant',
     title: 'First-Generation Scholars Tuition Grant',
     provider: 'Office of Undergraduate Financial Aid',
     category: 'tuition',
+    pillar: 'scholarships',
     shortDescription:
       'Renewable semester tuition award supporting first-generation college students with demonstrated financial need.',
     fullDescription:
@@ -108,6 +185,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Off-Campus Housing & Utilities Relief',
     provider: 'Campus Basic Needs Coalition',
     category: 'housing',
+    pillar: 'financial-assistance',
     shortDescription:
       'Monthly rent and utilities micro-grant for students leasing housing within 15 miles of campus.',
     fullDescription:
@@ -146,6 +224,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Community Meal Plan & Pantry Voucher',
     provider: 'Student Dining & Wellness Services',
     category: 'housing',
+    pillar: 'financial-assistance',
     shortDescription:
       '45 complimentary dining hall meal swipes plus $150/month campus market grocery credit.',
     fullDescription:
@@ -177,6 +256,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Tech Equity Laptop & Software Allowance',
     provider: 'Academic Computing & Innovation Fund',
     category: 'tech',
+    pillar: 'educational-support',
     shortDescription:
       'Up to $850 reimbursement toward a qualifying laptop, tablet, or specialized academic hardware.',
     fullDescription:
@@ -216,6 +296,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Campus Pro Software & Cloud Pack',
     provider: 'University IT & Partner Perks',
     category: 'tech',
+    pillar: 'educational-support',
     shortDescription:
       'Free Creative Cloud, JetBrains All Products, GitHub Pro, and $200 annual cloud compute credits.',
     fullDescription:
@@ -243,6 +324,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Unlimited Metro & Campus Shuttle Pass',
     provider: 'Regional Transit Authority & Campus Mobility',
     category: 'transit',
+    pillar: 'financial-assistance',
     shortDescription:
       'Zero-cost unlimited bus, light rail, and regional bike-share pass for the entire academic semester.',
     fullDescription:
@@ -274,6 +356,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Wellness & Counseling Copay Waiver',
     provider: 'Student Health & Counseling Center',
     category: 'health',
+    pillar: 'financial-assistance',
     shortDescription:
       'Covers 100% of external therapy copays, telehealth visits, and prescription gap assistance up to $500/term.',
     fullDescription:
@@ -301,6 +384,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Preventive Dental & Vision Micro-Grant',
     provider: 'Student Care Foundation',
     category: 'health',
+    pillar: 'financial-assistance',
     shortDescription:
       'Covers annual eye exams, prescription glasses, or urgent dental care up to $400 per academic year.',
     fullDescription:
@@ -332,6 +416,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Open Textbook & Lab Kit Stipend',
     provider: 'University Libraries & Provost Office',
     category: 'books',
+    pillar: 'educational-support',
     shortDescription:
       '$300 semester credit for required textbooks, access codes, studio art supplies, and engineering lab kits.',
     fullDescription:
@@ -363,6 +448,7 @@ export const BENEFITS_DATA: Benefit[] = [
     title: 'Undergraduate Research & Conference Award',
     provider: 'Office of Undergraduate Research',
     category: 'tuition',
+    pillar: 'scholarships',
     shortDescription:
       '$1,500 stipend plus travel reimbursement for students conducting faculty-mentored research or capstone work.',
     fullDescription:
@@ -388,13 +474,75 @@ export const BENEFITS_DATA: Benefit[] = [
       'Minimum 3.4 cumulative GPA',
       'Open to all income tiers and international students',
     ],
-    rules: {
-      enrollment: ['full-time'],
-      minGpa: 3.4,
-      internationalAllowed: true,
+      rules: {
+        enrollment: ['full-time'],
+        minGpa: 3.4,
+        internationalAllowed: true,
+      },
     },
-  },
-];
+    {
+      id: 'access-opportunity-scholarship',
+      title: 'Access & Opportunity Need-Based Scholarship',
+      provider: 'Office of Student Financial Aid',
+      category: 'tuition',
+      pillar: 'scholarships',
+      shortDescription:
+        'Renewable $1,250 annual scholarship for students with demonstrated financial need who are making steady academic progress.',
+      fullDescription:
+        'Bridges the gap between federal aid and remaining tuition balances. Awarded each academic year based on FAFSA verification and satisfactory academic progress, with priority given to Pell-eligible students.',
+      estimatedValue: 1250,
+      valueLabel: '$1,250 / year',
+      deadline: '2027-02-15',
+      daysUntilDeadline: 52,
+      processingTime: '2–4 weeks',
+      tags: ['Need-Based', 'Renewable', 'No Essay Required'],
+      requiredDocuments: ['FAFSA / Aid Summary PDF', 'Unofficial Academic Transcript'],
+      steps: [
+        'Confirm your FAFSA / aid summary is current for the award year.',
+        'Attach your unofficial transcript showing satisfactory academic progress.',
+        'Submit before the priority date for automatic renewal consideration.',
+      ],
+      eligibilityCriteriaLabels: [
+        'Full-time or part-time enrollment',
+        'Low or moderate household income tier',
+        'Minimum 2.25 cumulative GPA',
+      ],
+      rules: {
+        enrollment: ['full-time', 'part-time'],
+        minGpa: 2.25,
+        incomeTiers: ['low', 'moderate'],
+        internationalAllowed: true,
+      },
+    },
+    {
+      id: 'peer-tutoring-writing-support',
+      title: 'Peer Tutoring, Writing Center & Study Groups',
+      provider: 'Center for Academic Success',
+      category: 'books',
+      pillar: 'educational-support',
+      shortDescription:
+        'Free one-on-one peer tutoring, writing feedback, and exam prep workshops for every enrolled student.',
+      fullDescription:
+        'Connects students with trained peer tutors across core STEM, business, and humanities courses. Includes unlimited 30-minute writing consultations, weekly review sessions, and accessible study materials at no cost.',
+      estimatedValue: 450,
+      valueLabel: 'Free · $450/term value',
+      deadline: 'Rolling',
+      daysUntilDeadline: null,
+      processingTime: 'Instant',
+      tags: ['Free Tutoring', 'Writing Center', 'All Majors'],
+      requiredDocuments: ['Active .edu Email Verification', 'Course Registration Schedule'],
+      steps: [
+        'Select your course and preferred tutoring format (in-person or online).',
+        'Confirm your course schedule to match you with a trained peer tutor.',
+        'Book sessions instantly through the academic success portal.',
+      ],
+      eligibilityCriteriaLabels: ['Any active enrollment status', 'Open to all income tiers'],
+      rules: {
+        enrollment: ['full-time', 'part-time', 'graduate'],
+        internationalAllowed: true,
+      },
+    },
+  ];
 
 export const INITIAL_APPLICATIONS: BenefitApplication[] = [
   {
