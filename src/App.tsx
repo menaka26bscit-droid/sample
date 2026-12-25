@@ -621,7 +621,9 @@ export function App() {
           />
         )}
 
-        {activeTab === 'guides' && <GuidesView />}
+        {activeTab === 'guides' && (
+          <GuidesView benefits={BENEFITS_DATA} onOpenBenefit={setSelectedBenefit} />
+        )}
 
         {activeTab === 'register' && (
           <RegistrationView
