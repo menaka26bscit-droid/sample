@@ -2,6 +2,7 @@ interface EduviaLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showWordmark?: boolean;
   subtitle?: string;
+  subtitleClassName?: string;
 }
 
 const SIZE_MAP = {
@@ -20,6 +21,7 @@ export function EduviaLogo({
   size = 'sm',
   showWordmark = true,
   subtitle,
+  subtitleClassName = '',
 }: EduviaLogoProps) {
   return (
     <div className="inline-flex items-center gap-3 select-none">
@@ -64,7 +66,9 @@ export function EduviaLogo({
             Eduvia
           </span>
           {subtitle && (
-            <span className="mt-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span
+              className={`${subtitleClassName} mt-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400`}
+            >
               {subtitle}
             </span>
           )}

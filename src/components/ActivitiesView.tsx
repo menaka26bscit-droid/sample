@@ -52,7 +52,7 @@ export function ActivitiesView({
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Recent Activity Feed */}
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-3">
+        <section className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-3">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
             Activity Timeline
           </h2>
@@ -90,7 +90,7 @@ export function ActivitiesView({
         </section>
 
         {/* Upcoming Deadlines */}
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+        <section className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">

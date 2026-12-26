@@ -257,7 +257,7 @@ export function HomeView({
         {/* Available Benefits Panel */}
         <section
           aria-label="Available benefits"
-          className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-7"
+          className="min-w-0 rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-7"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -355,7 +355,7 @@ export function HomeView({
         {/* Important Updates Panel */}
         <section
           aria-label="Important updates"
-          className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
+          className="flex min-w-0 flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
         >
           <div>
             <div className="flex items-center justify-between gap-2">

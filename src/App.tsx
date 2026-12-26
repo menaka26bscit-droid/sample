@@ -297,10 +297,14 @@ export function App() {
     type: ActivityEntry['type']
   ) => {
     const today = new Date().toISOString().slice(0, 10);
-    setActivities((prev) => [
-      { id: `act-${Date.now()}`, title, detail, timestamp: today, type },
-      ...prev.slice(0, 24),
-    ]);
+    const activity = {
+      id: `act-${crypto.randomUUID()}`,
+      title,
+      detail,
+      timestamp: today,
+      type,
+    };
+    setActivities((prev) => [activity, ...prev.slice(0, 24)]);
   };
 
   const notifications = useMemo(
@@ -366,36 +370,34 @@ export function App() {
 
   const toggleSave = (id: string) => {
     const benefit = BENEFITS_DATA.find((b) => b.id === id);
+    const exists = savedIds.includes(id);
     setSavedIds((prev) => {
-      const exists = prev.includes(id);
-      const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
-      setToastMessage(exists ? 'Removed from saved benefits' : 'Saved to your shortlist');
-      if (!exists && benefit) {
-        logActivity(
-          `Saved ${benefit.title}`,
-          `Added ${benefit.valueLabel} benefit to your shortlist.`,
-          'saved'
-        );
-      }
-      return next;
+      return exists ? prev.filter((item) => item !== id) : [...prev, id];
     });
+    setToastMessage(exists ? 'Removed from saved benefits' : 'Saved to your shortlist');
+    if (!exists && benefit) {
+      logActivity(
+        `Saved ${benefit.title}`,
+        `Added ${benefit.valueLabel} benefit to your shortlist.`,
+        'saved'
+      );
+    }
   };
 
   const toggleSaveGuide = (id: string) => {
     const guide = GUIDE_ARTICLES.find((g) => g.id === id);
+    const exists = savedGuideIds.includes(id);
     setSavedGuideIds((prev) => {
-      const exists = prev.includes(id);
-      const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
-      setToastMessage(exists ? 'Removed guide from bookmarks' : 'Bookmarked important guide');
-      if (!exists && guide) {
-        logActivity(
-          `Bookmarked guide: ${guide.title}`,
-          `Saved ${guide.category} playbook for quick reference.`,
-          'saved'
-        );
-      }
-      return next;
+      return exists ? prev.filter((item) => item !== id) : [...prev, id];
     });
+    setToastMessage(exists ? 'Removed guide from bookmarks' : 'Bookmarked important guide');
+    if (!exists && guide) {
+      logActivity(
+        `Bookmarked guide: ${guide.title}`,
+        `Saved ${guide.category} playbook for quick reference.`,
+        'saved'
+      );
+    }
   };
 
   const isAuthenticated = Boolean(session);

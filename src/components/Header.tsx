@@ -90,52 +90,12 @@ export function Header({
           onClick={() => onSelectTab('home')}
           className="flex shrink-0 items-center text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xl"
         >
-          <EduviaLogo size="sm" subtitle="Student Benefits Hub" />
+          <EduviaLogo
+            size="sm"
+            subtitle="Student Benefits Hub"
+            subtitleClassName="hidden sm:block"
+          />
         </button>
-
-        {/* Desktop Nav */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100/70 p-1 dark:border-slate-800 dark:bg-slate-900/70"
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            const badge =
-              item.id === 'progress'
-                ? applicationsCount || null
-                : item.id === 'saved'
-                  ? savedCount || null
-                  : null;
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all ${
-                  isActive
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{item.label}</span>
-                {badge !== null && (
-                  <span
-                    className={`ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
-                      isActive
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
 
         {/* Search & Actions */}
         <div className="flex items-center gap-2">
@@ -225,6 +185,54 @@ export function Header({
             <span className="hidden lg:inline">Logout</span>
           </button>
         </div>
+      </div>
+
+      <div className="hidden border-t border-slate-100/80 dark:border-slate-800/80 lg:block">
+        <nav
+          aria-label="Primary navigation"
+          className="mx-auto flex max-w-7xl justify-center overflow-x-auto px-4 py-1.5 no-scrollbar sm:px-6 lg:px-8"
+        >
+          <div className="flex w-max items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100/70 p-1 dark:border-slate-800 dark:bg-slate-900/70">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const badge =
+                item.id === 'progress'
+                  ? applicationsCount || null
+                  : item.id === 'saved'
+                    ? savedCount || null
+                    : null;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all ${
+                    isActive
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span>{item.label}</span>
+                  {badge !== null && (
+                    <span
+                      className={`ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
+                        isActive
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </div>
     </header>
   );
