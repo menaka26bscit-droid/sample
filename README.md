@@ -184,51 +184,184 @@ SVG and icons use `lucide-react`; there is no checked-in screenshot or image ass
 
 ## 12. Technical Architecture
 
-```text
-React UI (src/components)
-        │
-        ├── App state and navigation (src/App.tsx)
-        ├── Static benefit/guide/FAQ content (src/data/benefits.ts)
-        ├── Eligibility, auth, document, and notification utilities (src/utils)
-        │
-        └── Supabase client (src/lib/supabase.ts)
-              ├── Supabase Auth
-              ├── student_data table (JSONB student record)
-              └── private student-documents Storage bucket
+```mermaid
+flowchart TD
+    subgraph FRONTEND["EDUVIA frontend"]
+        UI["React UI<br/>src/components"]
+        APP["App state and tab navigation<br/>src/App.tsx"]
+        LOGIC["TypeScript utilities, types, and hooks<br/>src/utils · src/types · src/hooks"]
+        CATALOG["Static benefits, guides, and FAQs<br/>src/data/benefits.ts"]
+        LOCAL["Browser localStorage<br/>theme and sign-in cooldown"]
+        CLIENT["Supabase JS client<br/>src/lib/supabase.ts"]
+
+        UI -->|"user actions and callbacks"| APP
+        APP -->|"view state and props"| UI
+        APP -->|"eligibility, notifications, validation"| LOGIC
+        LOGIC -->|"calculated results"| APP
+        APP -->|"catalog lookups"| CATALOG
+        APP -->|"theme and login guard only"| LOCAL
+        APP --> CLIENT
+    end
+
+    subgraph BACKEND["Supabase backend"]
+        AUTH["Supabase Auth<br/>email and password"]
+        RLS["Row Level Security policies<br/>auth.uid() = user_id<br/>storage folder = auth.uid()"]
+        DATA["student_data table<br/>one JSONB student record per user"]
+        STORAGE["Private student-documents bucket<br/>PDF, PNG, JPEG · 10 MB maximum"]
+    end
+
+    CLIENT -->|"sign-up and sign-in"| AUTH
+    AUTH -->|"session and user identity"| CLIENT
+    CLIENT -->|"select and upsert student_data"| DATA
+    DATA -->|"student JSONB record"| CLIENT
+    CLIENT -->|"upload, remove, signed URL request"| STORAGE
+    STORAGE -->|"private file / short-lived signed URL"| CLIENT
+    AUTH -->|"authenticated user identity"| RLS
+    RLS -.->|"restricts row access"| DATA
+    RLS -.->|"restricts user storage folder"| STORAGE
+
+    classDef ui fill:#eff6ff,stroke:#2563eb,color:#172554,stroke-width:1.5px
+    classDef logic fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px
+    classDef backend fill:#f5f3ff,stroke:#7c3aed,color:#2e1065,stroke-width:1.5px
+    classDef secure fill:#fff7ed,stroke:#ea580c,color:#431407,stroke-width:1.5px
+    classDef policy fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:1.5px
+    class UI,APP,LOCAL ui
+    class LOGIC,CATALOG logic
+    class CLIENT,AUTH,DATA backend
+    class STORAGE secure
+    class RLS policy
+    linkStyle default stroke:#64748b,stroke-width:1.5px
 ```
 
-- Navigation is local component state; no client-side routing library is declared.
-- Student state is loaded from and saved to the `student_data` table as JSONB. The schema enables
-  row-level security and restricts each authenticated user to their own `user_id`.
-- Uploaded documents are stored separately in the private `student-documents` bucket. Storage
-  policies scope files to the authenticated user’s folder; the app opens files through temporary
-  signed URLs.
-- The theme and sign-in cooldown guard use browser `localStorage`; student profile and progress
-  data use Supabase.
-- Supabase setup and policies are defined in [`supabase/schema.sql`](./supabase/schema.sql).
+The student JSONB record includes profile, saved IDs, applications, document metadata, activities,
+quiz progress, and notification state. RLS is enforced by the policies in
+[`supabase/schema.sql`](./supabase/schema.sql); uploaded file contents remain in the separate
+private Storage bucket.
 
 ## 13. Technical Flow
 
-```text
-Student signs in / registers
-          ↓
-Supabase Auth session
-          ↓
-Load the student's JSONB record (or initialize a default record)
-          ↓
-Edit profile ──→ evaluate catalog rules ──→ show match scores and criteria
-          ↓
-Save benefits, guides, activities, quiz results, packets, and document metadata
-          ↓
-Debounced upsert to the student's protected student_data row
+```mermaid
+flowchart TD
+    START["Student opens EDUVIA"]
 
-Document upload ──→ validate type/size ──→ private Storage upload
-          └──────→ save owner-scoped path in student_data
+    subgraph ACCESS["1. Registration, sign-in, and profile loading"]
+        REGISTER["Register with email, password,<br/>and student details"]
+        LOGIN["Sign in with email and password"]
+        AUTH["Supabase Auth"]
+        SESSION{"Authenticated session available?"}
+        CONFIRM["If confirmation is required,<br/>confirm email and return to sign-in"]
+        LOAD["Load student_data by user ID"]
+        ROW{"Student record exists?"}
+        VALIDATE["Validate saved student record"]
+        VALID{"Record shape is valid?"}
+        DEFAULTS["Initialize default student data<br/>and registration metadata when available"]
+        APPSTATE["Hydrate EDUVIA app state"]
+        LOAD_ERROR["Show load error with retry or sign-out"]
+
+        START --> REGISTER
+        START --> LOGIN
+        REGISTER -->|"signUp + account metadata"| AUTH
+        LOGIN -->|"signInWithPassword"| AUTH
+        AUTH --> SESSION
+        SESSION -->|"No: confirmation pending"| CONFIRM
+        CONFIRM -.->|"after confirmation"| LOGIN
+        SESSION -->|"Yes"| LOAD
+        LOAD --> ROW
+        ROW -->|"No"| DEFAULTS
+        ROW -->|"Yes"| VALIDATE
+        VALIDATE --> VALID
+        VALID -->|"Yes"| APPSTATE
+        VALID -->|"No"| LOAD_ERROR
+        DEFAULTS --> APPSTATE
+    end
+
+    subgraph BENEFITS["2. Profile matching and benefit planning"]
+        PROFILE["Create or update student profile"]
+        MATCH["Evaluate bundled benefit rules<br/>calculate score and met/unmet criteria"]
+        DISCOVER["Discover benefits<br/>search, filter, and sort"]
+        DETAILS["Review benefit details<br/>value, deadline, steps, requirements"]
+        SAVED["Save or remove benefits and guides"]
+        PACKET["Create or update application packet<br/>draft or locally recorded submission"]
+        TRACK["Review packet in progress tracker"]
+
+        APPSTATE --> PROFILE
+        PROFILE --> MATCH
+        MATCH --> DISCOVER
+        DISCOVER --> DETAILS
+        DETAILS --> SAVED
+        SAVED --> APPSTATE
+        DETAILS --> PACKET
+        PACKET --> TRACK
+        TRACK --> APPSTATE
+    end
+
+    subgraph DOCUMENTS["3. Document checklist and secure upload sub-flow"]
+        CHECKLIST["Review checklist or mark a document ready"]
+        ATTACH["Optionally attach a file"]
+        FILE_OK{"PDF, PNG, or JPEG;<br/>non-empty and within 10 MB?"}
+        REJECT["Show file validation error"]
+        UPLOAD["Upload to private Storage<br/>user ID / generated file ID"]
+        DOC_META["Save document metadata and activity"]
+
+        DETAILS --> CHECKLIST
+        CHECKLIST --> APPSTATE
+        CHECKLIST --> ATTACH
+        ATTACH --> FILE_OK
+        FILE_OK -->|"No"| REJECT
+        REJECT -.-> ATTACH
+        FILE_OK -->|"Yes"| UPLOAD
+        UPLOAD --> DOC_META
+        DOC_META -->|"save record"| PERSIST
+        DOC_META --> APPSTATE
+    end
+
+    subgraph LEARNING["4. Activities, learning, notifications, and views"]
+        QUIZ["Complete 8-question benefits quiz"]
+        RESULT["Record quiz score and activity"]
+        NOTIFICATIONS["Generate in-app updates<br/>activity, new catalog IDs,<br/>deadlines within 14 days"]
+        READ["Mark notifications as read"]
+        DASHBOARD["Refresh dashboard and progress views<br/>profile, matches, documents, packets, quiz"]
+
+        APPSTATE --> QUIZ
+        QUIZ --> RESULT
+        RESULT --> APPSTATE
+        APPSTATE --> NOTIFICATIONS
+        NOTIFICATIONS --> DASHBOARD
+        NOTIFICATIONS --> READ
+        READ --> APPSTATE
+        APPSTATE --> DASHBOARD
+    end
+
+    subgraph PERSISTENCE["5. Student data persistence"]
+        SAVE_QUEUE["Queue student data save<br/>350 ms debounce"]
+        PERSIST["Supabase upsert under RLS"]
+        TABLE["student_data<br/>JSONB row scoped to authenticated user"]
+
+        APPSTATE -->|"profile, saves, packets, activities, quiz, read state change"| SAVE_QUEUE
+        SAVE_QUEUE --> PERSIST
+        PERSIST --> TABLE
+        TABLE -.->|"loaded on a later session"| LOAD
+    end
+
+    classDef action fill:#eff6ff,stroke:#2563eb,color:#172554,stroke-width:1.5px
+    classDef state fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px
+    classDef backend fill:#f5f3ff,stroke:#7c3aed,color:#2e1065,stroke-width:1.5px
+    classDef secure fill:#fff7ed,stroke:#ea580c,color:#431407,stroke-width:1.5px
+    classDef decision fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:1.5px
+    classDef error fill:#fef2f2,stroke:#dc2626,color:#450a0a,stroke-width:1.5px
+    class START,REGISTER,LOGIN,PROFILE,MATCH,DISCOVER,DETAILS,SAVED,PACKET,TRACK,CHECKLIST,ATTACH,QUIZ,RESULT,NOTIFICATIONS,READ,DASHBOARD action
+    class APPSTATE,SAVE_QUEUE state
+    class AUTH,LOAD,VALIDATE,PERSIST,TABLE backend
+    class UPLOAD,DOC_META secure
+    class SESSION,ROW,VALID,FILE_OK decision
+    class CONFIRM,LOAD_ERROR,REJECT error
+    linkStyle default stroke:#64748b,stroke-width:1.5px
 ```
 
-Eligibility is calculated in the browser from the bundled catalog rules and the current profile.
-In-app notifications are generated from catalog deadlines, catalog IDs, and activity entries; the
-repository contains no push-notification service.
+Application packets are saved in EDUVIA’s student record; no provider submission or external
+application-status feed is implemented. Notification generation is in-app only, and the document
+upload branch uses the owner-scoped policies described in
+[`supabase/schema.sql`](./supabase/schema.sql).
 
 ## 14. Technologies Used
 
