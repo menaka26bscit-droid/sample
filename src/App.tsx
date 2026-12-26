@@ -44,6 +44,7 @@ import {
   verifyPassword,
 } from './utils/auth';
 import { evaluateEligibility } from './utils/eligibility';
+import { createNotifications, type StudentNotification } from './utils/notifications';
 
 const INITIAL_DOCUMENTS: Record<string, DocumentRecord> = {
   'Current Enrollment Verification': {
@@ -136,6 +137,14 @@ export function App() {
     'eduvia_saved_guide_ids',
     ['guide-stacking']
   );
+  const [knownBenefitIds, setKnownBenefitIds] = useLocalStorage<string[]>(
+    'eduvia_known_benefit_ids',
+    BENEFITS_DATA.map(({ id }) => id)
+  );
+  const [readNotificationIds, setReadNotificationIds] = useLocalStorage<string[]>(
+    'eduvia_read_notification_ids',
+    INITIAL_ACTIVITIES.map(({ id }) => `activity:${id}`)
+  );
   const [applications, setApplications] = useLocalStorage<BenefitApplication[]>(
     'eduvia_applications',
     INITIAL_APPLICATIONS
@@ -215,6 +224,41 @@ export function App() {
       { id: `act-${Date.now()}`, title, detail, timestamp: today, type },
       ...prev.slice(0, 24),
     ]);
+  };
+
+  const notifications = useMemo(
+    () => createNotifications(activities, BENEFITS_DATA, knownBenefitIds),
+    [activities, knownBenefitIds]
+  );
+
+  const markNotificationRead = (id: string) => {
+    setReadNotificationIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const markAllNotificationsRead = () => {
+    setReadNotificationIds((prev) =>
+      Array.from(new Set([...prev, ...notifications.map(({ id }) => id)]))
+    );
+    setKnownBenefitIds((prev) =>
+      Array.from(new Set([...prev, ...BENEFITS_DATA.map(({ id }) => id)]))
+    );
+  };
+
+  const handleSelectNotification = (notification: StudentNotification) => {
+    if (notification.kind === 'update') {
+      setActiveTab('activities');
+      return;
+    }
+
+    const benefitId = notification.benefitId;
+    if (notification.kind === 'new-benefit' && benefitId) {
+      setKnownBenefitIds((prev) =>
+        prev.includes(benefitId) ? prev : [...prev, benefitId]
+      );
+    }
+
+    const benefit = BENEFITS_DATA.find(({ id }) => id === benefitId);
+    if (benefit) setSelectedBenefit(benefit);
   };
 
   const eligibilityMap = useMemo(() => {
@@ -561,6 +605,11 @@ export function App() {
             onToggleTheme={() => setIsDark((prev) => !prev)}
             savedCount={savedIds.length + savedGuideIds.length}
             applicationsCount={applications.length}
+            notifications={notifications}
+            readNotificationIds={readNotificationIds}
+            onMarkNotificationRead={markNotificationRead}
+            onMarkAllNotificationsRead={markAllNotificationsRead}
+            onSelectNotification={handleSelectNotification}
             profile={profile}
             onLogout={handleLogout}
           />

@@ -14,7 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { StudentProfile } from '../types/benefits';
+import { StudentNotification } from '../utils/notifications';
 import { EduviaLogo } from './EduviaLogo';
+import { NotificationCenter } from './NotificationCenter';
 
 export type NavTab =
   | 'home'
@@ -36,6 +38,11 @@ interface HeaderProps {
   onToggleTheme: () => void;
   savedCount: number;
   applicationsCount: number;
+  notifications: StudentNotification[];
+  readNotificationIds: string[];
+  onMarkNotificationRead: (id: string) => void;
+  onMarkAllNotificationsRead: () => void;
+  onSelectNotification: (notification: StudentNotification) => void;
   profile: StudentProfile;
   onLogout: () => void;
 }
@@ -59,6 +66,11 @@ export function Header({
   onToggleTheme,
   savedCount,
   applicationsCount,
+  notifications,
+  readNotificationIds,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
+  onSelectNotification,
   profile,
   onLogout,
 }: HeaderProps) {
@@ -157,24 +169,13 @@ export function Header({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onSelectTab('saved')}
-            aria-label={`Saved items (${savedCount})`}
-            title="Saved items"
-            className={`relative flex h-9 w-9 items-center justify-center rounded-full border transition ${
-              activeTab === 'saved'
-                ? 'border-blue-300 bg-blue-50 text-blue-600 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Bookmark className="h-4 w-4" />
-            {savedCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">
-                {savedCount}
-              </span>
-            )}
-          </button>
+          <NotificationCenter
+            notifications={notifications}
+            readNotificationIds={readNotificationIds}
+            onMarkRead={onMarkNotificationRead}
+            onMarkAllRead={onMarkAllNotificationsRead}
+            onSelectNotification={onSelectNotification}
+          />
 
           <button
             type="button"
