@@ -39,6 +39,7 @@ import {
 } from './utils/auth';
 import { evaluateEligibility } from './utils/eligibility';
 import { createNotifications, type StudentNotification } from './utils/notifications';
+import { getDocumentFileError } from './utils/documents';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import {
   createDefaultStudentData,
@@ -49,9 +50,24 @@ import {
 import type { StudentData } from './types/studentData';
 
 const SIGNED_OUT_PROFILE: StudentProfile = { ...DEFAULT_STUDENT_PROFILE, name: 'Student' };
+const STUDENT_DOCUMENTS_BUCKET = 'student-documents';
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'An unexpected error occurred.';
+}
+
+function createActivityEntry(
+  title: string,
+  detail: string,
+  type: ActivityEntry['type']
+): ActivityEntry {
+  return {
+    id: `act-${crypto.randomUUID()}`,
+    title,
+    detail,
+    timestamp: new Date().toISOString().slice(0, 10),
+    type,
+  };
 }
 
 export function App() {
@@ -127,6 +143,8 @@ export function App() {
       quizProgress,
     ]
   );
+  const studentDataRef = useRef(studentData);
+  studentDataRef.current = studentData;
 
   const queueStudentDataSave = (userId: string, data: StudentData): Promise<void> => {
     const queuedSave = studentDataSaveQueue.current
@@ -296,14 +314,7 @@ export function App() {
     detail: string,
     type: ActivityEntry['type']
   ) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const activity = {
-      id: `act-${crypto.randomUUID()}`,
-      title,
-      detail,
-      timestamp: today,
-      type,
-    };
+    const activity = createActivityEntry(title, detail, type);
     setActivities((prev) => [activity, ...prev.slice(0, 24)]);
   };
 
@@ -417,6 +428,16 @@ export function App() {
     const cleanAccount: RegisteredAccount = { ...account, email: normalizedEmail };
 
     if (session) {
+      if (
+        session.user.email &&
+        normalizedEmail !== session.user.email.trim().toLowerCase()
+      ) {
+        return {
+          success: false,
+          error: 'Sign-in email changes require a separate verification flow.',
+        };
+      }
+
       const { error } = await supabase.auth.updateUser({
         data: { registeredAccount: cleanAccount },
       });
@@ -515,17 +536,18 @@ export function App() {
     setToastMessage('Signed out securely');
   };
 
-  const handleToggleDocument = (docName: string, fileName?: string) => {
+  const handleToggleDocument = (docName: string) => {
     const today = new Date().toISOString().slice(0, 10);
     const current = documents[docName];
-    const nextUploaded = fileName ? true : !current?.uploaded;
+    const nextUploaded = !current?.uploaded;
 
     setDocuments((prev) => ({
       ...prev,
       [docName]: {
         name: docName,
         uploaded: nextUploaded,
-        fileName: fileName ?? (nextUploaded ? current?.fileName : undefined),
+        fileName: current?.fileName,
+        storagePath: current?.storagePath,
         updatedAt: today,
       },
     }));
@@ -534,11 +556,169 @@ export function App() {
       setToastMessage(`Marked "${docName}" as ready`);
       logActivity(
         `Document ready: ${docName}`,
-        fileName ? `Attached ${fileName} to your Document Vault.` : 'Marked ready in Document Vault.',
+        'Marked ready in Document Vault.',
         'document'
       );
     } else {
       setToastMessage(`Marked "${docName}" as needed`);
+    }
+  };
+
+  const handleUploadDocument = async (
+    docName: string,
+    file: File
+  ): Promise<{ warning?: string }> => {
+    const fileError = getDocumentFileError(file);
+    if (fileError) throw new Error(fileError);
+    if (!supabase || !session || loadedUserId.current !== session.user.id) {
+      throw new Error('Your secure document storage is not ready. Please try again after your account loads.');
+    }
+
+    const userId = session.user.id;
+    const storage = supabase.storage.from(STUDENT_DOCUMENTS_BUCKET);
+    const storagePath = `${userId}/${crypto.randomUUID()}`;
+    const { error: uploadError } = await storage.upload(storagePath, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+    if (uploadError) throw uploadError;
+
+    const latestData = studentDataRef.current;
+    const today = new Date().toISOString().slice(0, 10);
+    const nextDocuments = {
+      ...latestData.documents,
+      [docName]: {
+        name: docName,
+        uploaded: true,
+        fileName: file.name,
+        storagePath,
+        updatedAt: today,
+      },
+    };
+    const nextActivities = [
+      createActivityEntry(
+        `Document ready: ${docName}`,
+        `Uploaded ${file.name} to your private Document Vault.`,
+        'document'
+      ),
+      ...latestData.activities.slice(0, 24),
+    ];
+
+    try {
+      await queueStudentDataSave(userId, {
+        ...latestData,
+        documents: nextDocuments,
+        activities: nextActivities,
+      });
+    } catch (saveError) {
+      try {
+        const { error: cleanupError } = await storage.remove([storagePath]);
+        if (cleanupError) throw cleanupError;
+      } catch (cleanupError) {
+        throw new Error(
+          `Student data could not be saved: ${getErrorMessage(saveError)} The uploaded private file could not be removed: ${getErrorMessage(cleanupError)}`
+        );
+      }
+      throw saveError;
+    }
+
+    setDocuments(nextDocuments);
+    setActivities(nextActivities);
+    setStudentDataSaveError(null);
+    setToastMessage(`Uploaded ${docName} to your private Document Vault`);
+
+    const oldStoragePath = latestData.documents[docName]?.storagePath;
+    if (oldStoragePath && oldStoragePath !== storagePath) {
+      try {
+        const { error } = await storage.remove([oldStoragePath]);
+        if (error) {
+          return {
+            warning: `The new file was saved, but the previous private copy could not be removed: ${error.message}`,
+          };
+        }
+      } catch (error) {
+        return {
+          warning: `The new file was saved, but the previous private copy could not be removed: ${getErrorMessage(error)}`,
+        };
+      }
+    }
+
+    return {};
+  };
+
+  const handleOpenDocument = async (record: DocumentRecord): Promise<void> => {
+    if (!supabase || !session || !record.storagePath) {
+      throw new Error('This document does not have a stored file.');
+    }
+
+    const userId = session.user.id;
+    if (!record.storagePath.startsWith(`${userId}/`)) {
+      throw new Error('This document does not belong to your account.');
+    }
+
+    const { data, error } = await supabase.storage
+      .from(STUDENT_DOCUMENTS_BUCKET)
+      .createSignedUrl(record.storagePath, 60, { download: record.fileName || true });
+    if (error) throw error;
+
+    const link = document.createElement('a');
+    link.href = data.signedUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  };
+
+  const handleRemoveUploadedDocument = async (docName: string): Promise<void> => {
+    if (!supabase || !session) {
+      throw new Error('Sign in again to manage private documents.');
+    }
+
+    const userId = session.user.id;
+    const latestData = studentDataRef.current;
+    const current = latestData.documents[docName];
+    if (!current?.storagePath) return;
+    if (!current.storagePath.startsWith(`${userId}/`)) {
+      throw new Error('This document does not belong to your account.');
+    }
+
+    const storage = supabase.storage.from(STUDENT_DOCUMENTS_BUCKET);
+    const { error: removeError } = await storage.remove([current.storagePath]);
+    if (removeError) throw removeError;
+
+    const nextDocuments = {
+      ...latestData.documents,
+      [docName]: {
+        name: docName,
+        uploaded: false,
+        updatedAt: new Date().toISOString().slice(0, 10),
+      },
+    };
+    const nextActivities = [
+      createActivityEntry(
+        `Removed document: ${docName}`,
+        'Removed the file from your private Document Vault.',
+        'document'
+      ),
+      ...latestData.activities.slice(0, 24),
+    ];
+    const nextData = {
+      ...latestData,
+      documents: nextDocuments,
+      activities: nextActivities,
+    };
+
+    setDocuments(nextDocuments);
+    setActivities(nextActivities);
+    setToastMessage(`Removed ${docName} from your private Document Vault`);
+    try {
+      await queueStudentDataSave(userId, nextData);
+      setStudentDataSaveError(null);
+    } catch (error) {
+      throw new Error(
+        `The file was removed, but its updated record could not be saved: ${getErrorMessage(error)}`
+      );
     }
   };
 
@@ -690,6 +870,8 @@ export function App() {
             <RegistrationView
               profile={profile}
               registeredAccount={registeredAccount}
+              isAuthenticated={false}
+              currentEmail=""
               onCompleteRegistration={handleCompleteRegistration}
               serviceMessage={
                 supabaseConfigured
@@ -813,6 +995,9 @@ export function App() {
             benefits={BENEFITS_DATA}
             documents={documents}
             onToggleDocument={handleToggleDocument}
+            onUploadDocument={handleUploadDocument}
+            onOpenDocument={handleOpenDocument}
+            onRemoveUploadedDocument={handleRemoveUploadedDocument}
           />
         )}
 
@@ -869,6 +1054,8 @@ export function App() {
           <RegistrationView
             profile={profile}
             registeredAccount={registeredAccount}
+            isAuthenticated={isAuthenticated}
+            currentEmail={session?.user.email ?? ''}
             onCompleteRegistration={handleCompleteRegistration}
             serviceMessage={
               supabaseConfigured

@@ -24,6 +24,15 @@ describe('validateRegistration', () => {
     expect(validateRegistration(VALID_FORM)).toEqual({});
   });
 
+  it('does not require a new password when updating an authenticated account', () => {
+    expect(
+      validateRegistration(
+        { ...VALID_FORM, password: '', confirmPassword: '' },
+        false
+      )
+    ).toEqual({});
+  });
+
   it('flags invalid email, short password, mismatched confirm password, and missing terms', () => {
     const errors = validateRegistration({
       ...VALID_FORM,

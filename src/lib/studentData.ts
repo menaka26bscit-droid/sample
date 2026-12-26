@@ -69,7 +69,7 @@ export async function loadStudentData(userId: string): Promise<StudentData | nul
   if (error) throw error;
   const storedData: unknown = data?.data;
   if (storedData === null || storedData === undefined) return null;
-  if (!isStudentData(storedData)) {
+  if (!isStudentData(storedData, userId)) {
     throw new Error('The saved student record has an unsupported format.');
   }
   return storedData;
@@ -146,19 +146,115 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isStudentData(value: unknown): value is StudentData {
+export function isStudentData(value: unknown, userId: string): value is StudentData {
   return (
     isRecord(value) &&
-    isRecord(value.profile) &&
-    (value.registeredAccount === null || isRecord(value.registeredAccount)) &&
+    isStudentProfile(value.profile) &&
+    (value.registeredAccount === null || parseRegisteredAccount(value.registeredAccount) !== null) &&
     isStringArray(value.savedBenefitIds) &&
     isStringArray(value.savedGuideIds) &&
     isStringArray(value.knownBenefitIds) &&
     isStringArray(value.readNotificationIds) &&
     Array.isArray(value.applications) &&
-    isRecord(value.documents) &&
+    value.applications.every(isBenefitApplication) &&
+    isDocumentRecordMap(value.documents, userId) &&
     Array.isArray(value.activities) &&
-    isRecord(value.quizProgress)
+    value.activities.every(isActivityEntry) &&
+    isQuizProgress(value.quizProgress)
+  );
+}
+
+function isStudentProfile(value: unknown): value is StudentProfile {
+  return (
+    isRecord(value) &&
+    typeof value.name === 'string' &&
+    typeof value.major === 'string' &&
+    typeof value.year === 'string' &&
+    ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate'].includes(value.year) &&
+    typeof value.enrollment === 'string' &&
+    ['full-time', 'part-time', 'graduate'].includes(value.enrollment) &&
+    typeof value.gpa === 'number' &&
+    Number.isFinite(value.gpa) &&
+    value.gpa >= 0 &&
+    value.gpa <= 4 &&
+    typeof value.housing === 'string' &&
+    ['on-campus', 'off-campus', 'commuter'].includes(value.housing) &&
+    typeof value.incomeTier === 'string' &&
+    ['low', 'moderate', 'standard'].includes(value.incomeTier) &&
+    typeof value.isFirstGen === 'boolean' &&
+    typeof value.isPellEligible === 'boolean' &&
+    typeof value.isInternational === 'boolean' &&
+    typeof value.hasDisabilitySupport === 'boolean'
+  );
+}
+
+function isBenefitApplication(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.benefitId === 'string' &&
+    typeof value.status === 'string' &&
+    ['draft', 'submitted', 'under-review', 'approved', 'action-needed'].includes(value.status) &&
+    typeof value.submittedAt === 'string' &&
+    typeof value.updatedAt === 'string' &&
+    isStringArray(value.completedDocuments) &&
+    typeof value.applicantNote === 'string' &&
+    typeof value.referenceCode === 'string'
+  );
+}
+
+function isDocumentRecordMap(value: unknown, userId: string): boolean {
+  if (!isRecord(value)) return false;
+
+  return Object.entries(value).every(([name, record]) => {
+    if (
+      !isRecord(record) ||
+      record.name !== name ||
+      typeof record.uploaded !== 'boolean' ||
+      (record.fileName !== undefined && typeof record.fileName !== 'string') ||
+      (record.updatedAt !== undefined && typeof record.updatedAt !== 'string')
+    ) {
+      return false;
+    }
+
+    if (record.storagePath === undefined) return true;
+    if (typeof record.storagePath !== 'string') return false;
+    const pathParts = record.storagePath.split('/');
+    return pathParts.length === 2 && pathParts[0] === userId && Boolean(pathParts[1]);
+  });
+}
+
+function isActivityEntry(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.detail === 'string' &&
+    typeof value.timestamp === 'string' &&
+    typeof value.type === 'string' &&
+    ['application', 'document', 'profile', 'saved'].includes(value.type)
+  );
+}
+
+function isQuizProgress(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.completed === 'boolean' &&
+    typeof value.attempts === 'number' &&
+    Number.isInteger(value.attempts) &&
+    value.attempts >= 0 &&
+    typeof value.totalQuestions === 'number' &&
+    Number.isInteger(value.totalQuestions) &&
+    value.totalQuestions > 0 &&
+    typeof value.lastScore === 'number' &&
+    Number.isInteger(value.lastScore) &&
+    value.lastScore >= 0 &&
+    value.lastScore <= value.totalQuestions &&
+    typeof value.bestScore === 'number' &&
+    Number.isInteger(value.bestScore) &&
+    value.bestScore >= value.lastScore &&
+    value.bestScore <= value.totalQuestions &&
+    (value.lastCompletedAt === undefined || typeof value.lastCompletedAt === 'string')
   );
 }
 

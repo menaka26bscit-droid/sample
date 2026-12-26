@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultStudentData } from './studentData';
+import { createDefaultStudentData, isStudentData } from './studentData';
 
 describe('createDefaultStudentData', () => {
   it('starts a new student with an isolated, empty progress record', () => {
@@ -25,6 +25,7 @@ describe('createDefaultStudentData', () => {
       enrollment: account.enrollment,
       housing: account.housing,
     });
+
     expect(data.savedBenefitIds).toEqual([]);
     expect(data.savedGuideIds).toEqual([]);
     expect(data.applications).toEqual([]);
@@ -40,5 +41,48 @@ describe('createDefaultStudentData', () => {
     expect(data.profile.name).toBe('Student');
     expect(data.registeredAccount).toBeNull();
     expect(data.activities).toEqual([]);
+  });
+});
+
+describe('isStudentData', () => {
+  it('accepts the expected student record shape', () => {
+    const data = {
+      ...createDefaultStudentData('student-123', null),
+      documents: {
+        Transcript: {
+          name: 'Transcript',
+          uploaded: true,
+          storagePath: 'student-123/00000000-0000-4000-8000-000000000000',
+        },
+      },
+    };
+
+    expect(isStudentData(data, 'student-123')).toBe(true);
+  });
+
+  it('rejects invalid profile values and document paths outside the student folder', () => {
+    const data = createDefaultStudentData('student-123', null);
+    const unsafeData = {
+      ...data,
+      profile: { ...data.profile, gpa: 9 },
+      documents: {
+        Transcript: {
+          name: 'Transcript',
+          uploaded: true,
+          storagePath: 'another-student/private-file',
+        },
+      },
+    };
+
+    expect(isStudentData(unsafeData, 'student-123')).toBe(false);
+    expect(
+      isStudentData(
+        {
+          ...data,
+          documents: unsafeData.documents,
+        },
+        'student-123'
+      )
+    ).toBe(false);
   });
 });

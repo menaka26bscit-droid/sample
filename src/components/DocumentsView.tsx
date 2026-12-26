@@ -1,28 +1,116 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, ClipboardCheck, FileCheck2, FileText, Search, Upload } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  ExternalLink,
+  FileCheck2,
+  FileText,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { getDocumentGuide } from '../data/benefits';
 import { Benefit } from '../types/benefits';
+import { getDocumentFileError } from '../utils/documents';
 
 export interface DocumentRecord {
   name: string;
   uploaded: boolean;
   fileName?: string;
+  storagePath?: string;
   updatedAt?: string;
 }
 
 interface DocumentsViewProps {
   benefits: Benefit[];
   documents: Record<string, DocumentRecord>;
-  onToggleDocument: (docName: string, fileName?: string) => void;
+  onToggleDocument: (docName: string) => void;
+  onUploadDocument: (docName: string, file: File) => Promise<{ warning?: string }>;
+  onOpenDocument: (record: DocumentRecord) => Promise<void>;
+  onRemoveUploadedDocument: (docName: string) => Promise<void>;
 }
 
 export function DocumentsView({
   benefits,
   documents,
   onToggleDocument,
+  onUploadDocument,
+  onOpenDocument,
+  onRemoveUploadedDocument,
 }: DocumentsViewProps) {
   const [filter, setFilter] = useState<'all' | 'ready' | 'missing'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeDocumentAction, setActiveDocumentAction] = useState<string | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{
+    tone: 'success' | 'warning' | 'error';
+    message: string;
+  } | null>(null);
+
+  const handleUpload = async (docName: string, file: File) => {
+    const fileError = getDocumentFileError(file);
+    if (fileError) {
+      setActionFeedback({ tone: 'error', message: fileError });
+      return;
+    }
+
+    setActiveDocumentAction(docName);
+    setActionFeedback(null);
+    try {
+      const result = await onUploadDocument(docName, file);
+      setActionFeedback(
+        result.warning
+          ? { tone: 'warning', message: result.warning }
+          : { tone: 'success', message: `${docName} was saved to your private vault.` }
+      );
+    } catch (error) {
+      setActionFeedback({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'The document could not be uploaded.',
+      });
+    } finally {
+      setActiveDocumentAction(null);
+    }
+  };
+
+  const handleOpen = async (record: DocumentRecord) => {
+    setActiveDocumentAction(record.name);
+    setActionFeedback(null);
+    try {
+      await onOpenDocument(record);
+      setActionFeedback({
+        tone: 'success',
+        message: `${record.name} opened using a temporary secure link.`,
+      });
+    } catch (error) {
+      setActionFeedback({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'The document could not be opened.',
+      });
+    } finally {
+      setActiveDocumentAction(null);
+    }
+  };
+
+  const handleRemove = async (docName: string) => {
+    setActiveDocumentAction(docName);
+    setActionFeedback(null);
+    try {
+      await onRemoveUploadedDocument(docName);
+      setActionFeedback({
+        tone: 'success',
+        message: `${docName} was removed from your private vault.`,
+      });
+    } catch (error) {
+      setActionFeedback({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'The document could not be removed.',
+      });
+    } finally {
+      setActiveDocumentAction(null);
+    }
+  };
 
   // Collect unique document requirements and which benefits use them
   const docUsageMap = new Map<string, string[]>();
@@ -45,6 +133,7 @@ export function DocumentsView({
       usedBy,
       uploaded: Boolean(rec?.uploaded),
       fileName: rec?.fileName,
+      storagePath: rec?.storagePath,
       updatedAt: rec?.updatedAt,
     };
   });
@@ -88,6 +177,10 @@ export function DocumentsView({
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               Review every required document, what it needs to include, and keep files ready in your
               vault to speed up applications.
+            </p>
+            <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Files are private to your account and shared only through temporary links.
             </p>
           </div>
 
@@ -149,6 +242,21 @@ export function DocumentsView({
           </div>
         </div>
       </section>
+
+      {actionFeedback && (
+        <div
+          role={actionFeedback.tone === 'error' ? 'alert' : 'status'}
+          className={`rounded-2xl border px-4 py-3 text-sm ${
+            actionFeedback.tone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200'
+              : actionFeedback.tone === 'warning'
+                ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
+          }`}
+        >
+          {actionFeedback.message}
+        </div>
+      )}
 
       {/* Interactive Document Preparation Checklist */}
       <section
@@ -324,26 +432,73 @@ export function DocumentsView({
                   {doc.usedBy.length > 2 ? ` +${doc.usedBy.length - 2} more` : ''}
                 </p>
 
-                {doc.uploaded && (doc.fileName || doc.updatedAt) && (
+                {doc.storagePath && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+                    <span className="min-w-0 truncate text-xs font-medium text-slate-600 dark:text-slate-300">
+                      {doc.fileName ?? 'Private document attached'}
+                    </span>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpen(doc)}
+                        disabled={activeDocumentAction !== null}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline disabled:opacity-50 dark:text-blue-300"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleRemove(doc.name)}
+                        disabled={activeDocumentAction !== null}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50 dark:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {doc.uploaded && !doc.storagePath && (doc.fileName || doc.updatedAt) && (
                   <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                     {doc.fileName && <span className="font-medium">{doc.fileName}</span>}
                     {doc.fileName && doc.updatedAt && ' · '}
                     {doc.updatedAt && <span>Updated {doc.updatedAt}</span>}
+                    {doc.fileName && (
+                      <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                        Only the filename was saved previously. Reattach the file to store it securely.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition">
+                <label
+                  className={`inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition ${
+                    activeDocumentAction
+                      ? 'cursor-not-allowed opacity-60'
+                      : 'cursor-pointer hover:bg-blue-700'
+                  }`}
+                >
                   <Upload className="h-3.5 w-3.5" />
-                  <span>{doc.uploaded ? 'Replace File' : 'Attach PDF / Photo'}</span>
+                  <span>
+                    {activeDocumentAction === doc.name
+                      ? 'Working...'
+                      : doc.storagePath
+                        ? 'Replace File'
+                        : 'Attach PDF / Photo'}
+                  </span>
                   <input
                     type="file"
                     accept=".pdf,.png,.jpg,.jpeg"
                     className="sr-only"
+                    disabled={activeDocumentAction !== null}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file) onToggleDocument(doc.name, file.name);
+                      e.currentTarget.value = '';
+                      if (file) void handleUpload(doc.name, file);
                     }}
                   />
                 </label>
@@ -351,6 +506,7 @@ export function DocumentsView({
                 <button
                   type="button"
                   onClick={() => onToggleDocument(doc.name)}
+                  disabled={activeDocumentAction !== null}
                   className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 transition"
                 >
                   {doc.uploaded ? 'Mark as Needed' : 'Mark as Ready'}

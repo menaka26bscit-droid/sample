@@ -32,6 +32,8 @@ export type RegistrationResult =
 interface RegistrationViewProps {
   profile: StudentProfile;
   registeredAccount: RegisteredAccount | null;
+  isAuthenticated: boolean;
+  currentEmail: string;
   onCompleteRegistration: (
     account: RegisteredAccount,
     password: string
@@ -53,6 +55,8 @@ const YEARS: StudentProfile['year'][] = [
 export function RegistrationView({
   profile,
   registeredAccount,
+  isAuthenticated,
+  currentEmail,
   onCompleteRegistration,
   onGoHome,
   onExploreBenefits,
@@ -61,7 +65,7 @@ export function RegistrationView({
 }: RegistrationViewProps) {
   const [values, setValues] = useState<RegistrationFormValues>({
     fullName: registeredAccount?.fullName ?? profile.name,
-    email: registeredAccount?.email ?? '',
+    email: currentEmail || registeredAccount?.email || '',
     password: '',
     confirmPassword: '',
     institution: registeredAccount?.institution ?? 'State University',
@@ -101,7 +105,7 @@ export function RegistrationView({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
-    const nextErrors = validateRegistration(values);
+    const nextErrors = validateRegistration(values, !isAuthenticated);
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -148,23 +152,24 @@ export function RegistrationView({
               Student Registration
             </span>
             <h1 className="font-display mt-3 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-              {registeredAccount
+              {isAuthenticated
                 ? 'Update your Eduvia student account'
                 : 'Create your Eduvia student account'}
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-              Register with your name, student email, password, and basic academic details to
-              personalize benefit matches and pre-fill applications.
+              {isAuthenticated
+                ? 'Keep your academic details current to personalize benefit matches and pre-fill applications.'
+                : 'Register with your student email, password, and academic details to personalize benefit matches and pre-fill applications.'}
             </p>
           </div>
 
-          {registeredAccount && (
+          {isAuthenticated && (
             <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
               <div className="flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Account Active</span>
               </div>
-              <p className="mt-0.5 text-[11px]">{registeredAccount.email}</p>
+              <p className="mt-0.5 text-[11px]">{currentEmail}</p>
             </div>
           )}
         </div>
@@ -255,11 +260,13 @@ export function RegistrationView({
               1. Account Credentials
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Used to identify your student account and protect your benefit packets.
+              {isAuthenticated
+                ? 'Your sign-in email is managed by secure authentication.'
+                : 'Used to identify your student account and protect your benefit packets.'}
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={`grid gap-4 ${isAuthenticated ? '' : 'sm:grid-cols-2'}`}>
             {/* Full Name */}
             <div>
               <label
@@ -312,17 +319,24 @@ export function RegistrationView({
                   id="reg-email"
                   type="email"
                   autoComplete="email"
-                  value={values.email}
+                  value={isAuthenticated ? currentEmail : values.email}
                   onChange={(e) => updateField('email', e.target.value)}
+                  readOnly={isAuthenticated}
+                  aria-describedby={isAuthenticated ? 'reg-email-help' : undefined}
                   placeholder="you@university.edu"
                   aria-invalid={Boolean(errors.email)}
                   className={`w-full rounded-xl border bg-slate-50/70 py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-800 dark:text-white ${
                     errors.email
                       ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-                      : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
+                      : `border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700 ${isAuthenticated ? 'cursor-not-allowed opacity-70' : ''}`
                   }`}
                 />
               </div>
+              {isAuthenticated && (
+                <p id="reg-email-help" className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  Sign-in email changes require a separate verification flow.
+                </p>
+              )}
               {errors.email && (
                 <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                   {errors.email}
@@ -330,6 +344,8 @@ export function RegistrationView({
               )}
             </div>
 
+            {!isAuthenticated && (
+            <>
             {/* Password */}
             <div>
               <label
@@ -438,6 +454,8 @@ export function RegistrationView({
                 </p>
               )}
             </div>
+            </>
+            )}
           </div>
         </div>
 

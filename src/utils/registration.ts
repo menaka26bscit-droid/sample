@@ -37,7 +37,10 @@ export function getPasswordStrength(password: string): PasswordStrength {
   return { score: 3, label: 'Strong' };
 }
 
-export function validateRegistration(values: RegistrationFormValues): RegistrationErrors {
+export function validateRegistration(
+  values: RegistrationFormValues,
+  requirePassword = true
+): RegistrationErrors {
   const errors: RegistrationErrors = {};
 
   if (values.fullName.trim().length < 2) {
@@ -48,12 +51,14 @@ export function validateRegistration(values: RegistrationFormValues): Registrati
     errors.email = 'Please enter a valid student email address.';
   }
 
-  if (values.password.length < 8) {
-    errors.password = 'Password must be at least 8 characters long.';
-  }
+  if (requirePassword) {
+    if (values.password.length < 8) {
+      errors.password = 'Password must be at least 8 characters long.';
+    }
 
-  if (values.confirmPassword !== values.password) {
-    errors.confirmPassword = 'Passwords do not match.';
+    if (values.confirmPassword !== values.password) {
+      errors.confirmPassword = 'Passwords do not match.';
+    }
   }
 
   if (values.institution.trim().length < 2) {
