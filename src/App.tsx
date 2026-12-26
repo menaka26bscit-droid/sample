@@ -575,6 +575,7 @@ export function App() {
                 eligibilityMap={eligibilityMap}
                 applicationsMap={applicationsMap}
                 savedIds={savedIds}
+                savedCount={savedIds.length + savedGuideIds.length}
                 activities={activities}
                 eligibleCount={eligibleList.length}
                 totalBenefits={BENEFITS_DATA.length}
@@ -706,6 +707,7 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         applicationsCount={applications.length}
+        savedCount={savedIds.length + savedGuideIds.length}
       />
 
       <BenefitDrawer

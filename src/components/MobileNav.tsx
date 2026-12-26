@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bookmark,
   CheckCircle2,
   FileText,
   GraduationCap,
@@ -12,6 +13,7 @@ interface MobileNavProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   applicationsCount: number;
+  savedCount: number;
 }
 
 const MOBILE_ITEMS: { id: NavTab; label: string; icon: typeof Home }[] = [
@@ -21,24 +23,30 @@ const MOBILE_ITEMS: { id: NavTab; label: string; icon: typeof Home }[] = [
   { id: 'documents', label: 'Docs', icon: FileText },
   { id: 'activities', label: 'Activity', icon: Activity },
   { id: 'progress', label: 'Progress', icon: TrendingUp },
+  { id: 'saved', label: 'Saved', icon: Bookmark },
 ];
 
 export function MobileNav({
   activeTab,
   onSelectTab,
   applicationsCount,
+  savedCount,
 }: MobileNavProps) {
   return (
     <nav
       aria-label="Mobile bottom navigation"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-md md:hidden pb-safe dark:border-slate-800/90 dark:bg-slate-950/95"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-6 px-1 pt-1.5">
+      <div className="mx-auto grid max-w-lg grid-cols-7 px-1 pt-1.5">
         {MOBILE_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           const badge =
-            item.id === 'progress' && applicationsCount > 0 ? applicationsCount : null;
+            item.id === 'progress'
+              ? applicationsCount || null
+              : item.id === 'saved'
+                ? savedCount || null
+                : null;
 
           return (
             <button

@@ -47,6 +47,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Home }[] = [
   { id: 'documents', label: 'Documents', icon: FileText },
   { id: 'activities', label: 'Activities', icon: Activity },
   { id: 'progress', label: 'Progress', icon: TrendingUp },
+  { id: 'saved', label: 'Saved', icon: Bookmark },
 ];
 
 export function Header({
@@ -89,7 +90,11 @@ export function Header({
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const badge =
-              item.id === 'progress' && applicationsCount > 0 ? applicationsCount : null;
+              item.id === 'progress'
+                ? applicationsCount || null
+                : item.id === 'saved'
+                  ? savedCount || null
+                  : null;
 
             return (
               <button
@@ -155,8 +160,8 @@ export function Header({
           <button
             type="button"
             onClick={() => onSelectTab('saved')}
-            aria-label={`Saved benefits (${savedCount})`}
-            title="Saved benefits"
+            aria-label={`Saved items (${savedCount})`}
+            title="Saved items"
             className={`relative flex h-9 w-9 items-center justify-center rounded-full border transition ${
               activeTab === 'saved'
                 ? 'border-blue-300 bg-blue-50 text-blue-600 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
