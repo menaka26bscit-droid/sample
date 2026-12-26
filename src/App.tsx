@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import type { Session } from '@supabase/supabase-js';
 import { ActivitiesView, ActivityEntry } from './components/ActivitiesView';
 import { BenefitDrawer } from './components/BenefitDrawer';
 import { DiscoverView, SortOption } from './components/DiscoverView';
@@ -11,14 +12,13 @@ import { HomeView } from './components/HomeView';
 import { LoginView } from './components/LoginView';
 import { MobileNav } from './components/MobileNav';
 import { ProgressView } from './components/ProgressView';
-import { RegistrationView } from './components/RegistrationView';
+import { RegistrationView, type RegistrationResult } from './components/RegistrationView';
 import { SavedView } from './components/SavedView';
 import { SplashScreen } from './components/SplashScreen';
 import {
   BENEFITS_DATA,
   DEFAULT_STUDENT_PROFILE,
   GUIDE_ARTICLES,
-  INITIAL_APPLICATIONS,
 } from './data/benefits';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import {
@@ -32,141 +32,62 @@ import {
   StudentProfile,
 } from './types/benefits';
 import {
-  AuthSession,
-  createAuthSession,
-  hashPassword,
   INITIAL_LOGIN_GUARD,
   isLockedOut,
-  isSessionValid,
   LoginGuardState,
   recordFailedAttempt,
-  StoredCredential,
-  verifyPassword,
 } from './utils/auth';
 import { evaluateEligibility } from './utils/eligibility';
 import { createNotifications, type StudentNotification } from './utils/notifications';
+import { supabase, supabaseConfigured } from './lib/supabase';
+import {
+  createDefaultStudentData,
+  getRegisteredAccountFromUser,
+  loadStudentData,
+  saveStudentData,
+} from './lib/studentData';
+import type { StudentData } from './types/studentData';
 
-const INITIAL_DOCUMENTS: Record<string, DocumentRecord> = {
-  'Current Enrollment Verification': {
-    name: 'Current Enrollment Verification',
-    uploaded: true,
-    fileName: 'enrollment-spring-2027.pdf',
-    updatedAt: '2026-12-15',
-  },
-  'FAFSA / Aid Summary PDF': {
-    name: 'FAFSA / Aid Summary PDF',
-    uploaded: true,
-    fileName: 'fafsa-summary-2026.pdf',
-    updatedAt: '2026-12-15',
-  },
-  'Unofficial Academic Transcript': {
-    name: 'Unofficial Academic Transcript',
-    uploaded: true,
-    fileName: 'transcript-unofficial.pdf',
-    updatedAt: '2026-12-14',
-  },
-  'Student ID Verification': {
-    name: 'Student ID Verification',
-    uploaded: true,
-    fileName: 'campus-id-front.jpg',
-    updatedAt: '2026-12-10',
-  },
-  'Active .edu Email Verification': {
-    name: 'Active .edu Email Verification',
-    uploaded: true,
-    fileName: 'edu-sso-verified',
-    updatedAt: '2026-12-02',
-  },
-};
+const SIGNED_OUT_PROFILE: StudentProfile = { ...DEFAULT_STUDENT_PROFILE, name: 'Student' };
 
-const INITIAL_ACTIVITIES: ActivityEntry[] = [
-  {
-    id: 'act-1',
-    title: 'Action needed on Off-Campus Housing Relief',
-    detail: 'Reviewer requested page 1 of your signed Spring lease agreement.',
-    timestamp: '2026-12-22',
-    type: 'application',
-  },
-  {
-    id: 'act-2',
-    title: 'First-Gen Scholars Grant moved to Under Review',
-    detail: 'All 3 required verification documents confirmed.',
-    timestamp: '2026-12-20',
-    type: 'application',
-  },
-  {
-    id: 'act-3',
-    title: 'Uploaded FAFSA / Aid Summary PDF',
-    detail: 'Saved to your Student Document Vault for reuse.',
-    timestamp: '2026-12-15',
-    type: 'document',
-  },
-  {
-    id: 'act-4',
-    title: 'Campus Pro Software & Cloud Pack approved',
-    detail: 'Student license tokens activated via university SSO.',
-    timestamp: '2026-12-02',
-    type: 'application',
-  },
-];
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'An unexpected error occurred.';
+}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [isDark, setIsDark] = useLocalStorage<boolean>('eduvia_dark_mode', false);
-  const [profile, setProfile] = useLocalStorage<StudentProfile>(
-    'eduvia_student_profile',
-    DEFAULT_STUDENT_PROFILE
-  );
-  const [registeredAccount, setRegisteredAccount] =
-    useLocalStorage<RegisteredAccount | null>('eduvia_registered_account', null);
-  const [credentials, setCredentials] = useLocalStorage<Record<string, StoredCredential>>(
-    'eduvia_auth_credentials',
-    {}
-  );
-  const [session, setSession] = useLocalStorage<AuthSession | null>('eduvia_auth_session', null);
+  const [profile, setProfile] = useState<StudentProfile>(SIGNED_OUT_PROFILE);
+  const [registeredAccount, setRegisteredAccount] = useState<RegisteredAccount | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [loginGuard, setLoginGuard] = useLocalStorage<LoginGuardState>(
     'eduvia_login_guard',
     INITIAL_LOGIN_GUARD
   );
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [savedIds, setSavedIds] = useLocalStorage<string[]>('eduvia_saved_ids', [
-    'first-gen-success-grant',
-    'stem-laptop-tech-equity',
-  ]);
-  const [savedGuideIds, setSavedGuideIds] = useLocalStorage<string[]>(
-    'eduvia_saved_guide_ids',
-    ['guide-stacking']
-  );
-  const [knownBenefitIds, setKnownBenefitIds] = useLocalStorage<string[]>(
-    'eduvia_known_benefit_ids',
-    BENEFITS_DATA.map(({ id }) => id)
-  );
-  const [readNotificationIds, setReadNotificationIds] = useLocalStorage<string[]>(
-    'eduvia_read_notification_ids',
-    INITIAL_ACTIVITIES.map(({ id }) => `activity:${id}`)
-  );
-  const [applications, setApplications] = useLocalStorage<BenefitApplication[]>(
-    'eduvia_applications',
-    INITIAL_APPLICATIONS
-  );
-  const [documents, setDocuments] = useLocalStorage<Record<string, DocumentRecord>>(
-    'eduvia_documents',
-    INITIAL_DOCUMENTS
-  );
-  const [activities, setActivities] = useLocalStorage<ActivityEntry[]>(
-    'eduvia_activities',
-    INITIAL_ACTIVITIES
-  );
-  const [quizProgress, setQuizProgress] = useLocalStorage<QuizProgress>(
-    'eduvia_quiz_progress',
-    {
-      completed: false,
-      attempts: 0,
-      lastScore: 0,
-      bestScore: 0,
-      totalQuestions: 8,
-    }
-  );
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [savedGuideIds, setSavedGuideIds] = useState<string[]>([]);
+  const [knownBenefitIds, setKnownBenefitIds] = useState<string[]>([]);
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
+  const [applications, setApplications] = useState<BenefitApplication[]>([]);
+  const [documents, setDocuments] = useState<Record<string, DocumentRecord>>({});
+  const [activities, setActivities] = useState<ActivityEntry[]>([]);
+  const [quizProgress, setQuizProgress] = useState<QuizProgress>({
+    completed: false,
+    attempts: 0,
+    lastScore: 0,
+    bestScore: 0,
+    totalQuestions: 8,
+  });
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [studentDataLoading, setStudentDataLoading] = useState(false);
+  const [studentDataLoadError, setStudentDataLoadError] = useState<string | null>(null);
+  const [studentDataSaveError, setStudentDataSaveError] = useState<string | null>(null);
+  const [studentDataLoadAttempt, setStudentDataLoadAttempt] = useState(0);
+  const [studentDataSaveAttempt, setStudentDataSaveAttempt] = useState(0);
+  const loadedUserId = useRef<string | null>(null);
+  const studentDataSaveQueue = useRef<Promise<void>>(Promise.resolve());
 
   // Discover filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -180,6 +101,41 @@ export function App() {
   const [selectedBenefit, setSelectedBenefit] = useState<Benefit | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const studentData = useMemo<StudentData>(
+    () => ({
+      profile,
+      registeredAccount,
+      savedBenefitIds: savedIds,
+      savedGuideIds,
+      knownBenefitIds,
+      readNotificationIds,
+      applications,
+      documents,
+      activities,
+      quizProgress,
+    }),
+    [
+      profile,
+      registeredAccount,
+      savedIds,
+      savedGuideIds,
+      knownBenefitIds,
+      readNotificationIds,
+      applications,
+      documents,
+      activities,
+      quizProgress,
+    ]
+  );
+
+  const queueStudentDataSave = (userId: string, data: StudentData): Promise<void> => {
+    const queuedSave = studentDataSaveQueue.current
+      .catch(() => undefined)
+      .then(() => saveStudentData(userId, data));
+    studentDataSaveQueue.current = queuedSave;
+    return queuedSave;
+  };
+
   useEffect(() => {
     const root = document.documentElement;
     if (isDark) {
@@ -188,6 +144,127 @@ export function App() {
       root.classList.remove('dark');
     }
   }, [isDark]);
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let active = true;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      setSession(nextSession);
+      setAuthError(null);
+      setAuthLoading(false);
+    });
+
+    void supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) setAuthError(error.message);
+        setSession(data.session);
+        setAuthLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setAuthError(getErrorMessage(error));
+        setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    let active = true;
+
+    if (!session || !userId) {
+      loadedUserId.current = null;
+      setStudentDataLoading(false);
+      setStudentDataLoadError(null);
+      setStudentDataSaveError(null);
+      setProfile(SIGNED_OUT_PROFILE);
+      setRegisteredAccount(null);
+      setSavedIds([]);
+      setSavedGuideIds([]);
+      setKnownBenefitIds([]);
+      setReadNotificationIds([]);
+      setApplications([]);
+      setDocuments({});
+      setActivities([]);
+      setQuizProgress({
+        completed: false,
+        attempts: 0,
+        lastScore: 0,
+        bestScore: 0,
+        totalQuestions: 8,
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    loadedUserId.current = null;
+    setStudentDataLoading(true);
+    setStudentDataLoadError(null);
+
+    void loadStudentData(userId)
+      .then((storedData) => {
+        if (!active) return;
+        const nextData =
+          storedData ??
+          createDefaultStudentData(userId, getRegisteredAccountFromUser(session.user));
+        setProfile(nextData.profile);
+        setRegisteredAccount(nextData.registeredAccount);
+        setSavedIds(nextData.savedBenefitIds);
+        setSavedGuideIds(nextData.savedGuideIds);
+        setKnownBenefitIds(nextData.knownBenefitIds);
+        setReadNotificationIds(nextData.readNotificationIds);
+        setApplications(nextData.applications);
+        setDocuments(nextData.documents);
+        setActivities(nextData.activities);
+        setQuizProgress(nextData.quizProgress);
+        loadedUserId.current = userId;
+        setStudentDataLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setStudentDataLoadError(getErrorMessage(error));
+        setStudentDataLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [userId, studentDataLoadAttempt]);
+
+  useEffect(() => {
+    if (!userId || loadedUserId.current !== userId || studentDataLoading) return;
+
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      void queueStudentDataSave(userId, studentData)
+        .then(() => {
+          if (active) setStudentDataSaveError(null);
+        })
+        .catch((error: unknown) => {
+          if (active) setStudentDataSaveError(getErrorMessage(error));
+        });
+    }, 350);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+    };
+  }, [userId, studentData, studentDataLoading, studentDataSaveAttempt]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -321,131 +398,119 @@ export function App() {
     });
   };
 
-  const isAuthenticated = isSessionValid(session);
+  const isAuthenticated = Boolean(session);
 
-  useEffect(() => {
-    if (session && !isSessionValid(session)) {
-      setSession(null);
-      setToastMessage('Your session expired. Please sign in again.');
+  const handleCompleteRegistration = async (
+    account: RegisteredAccount,
+    password: string
+  ): Promise<RegistrationResult> => {
+    if (!supabase) {
+      return {
+        success: false,
+        error: 'Database connection is not configured. Add the Supabase environment settings and restart the app.',
+      };
     }
-  }, [session, setSession]);
 
-  const handleCompleteRegistration = async (account: RegisteredAccount, password: string) => {
     const normalizedEmail = account.email.trim().toLowerCase();
-    const { salt, hash } = await hashPassword(password);
     const cleanAccount: RegisteredAccount = { ...account, email: normalizedEmail };
 
-    setCredentials((prev) => ({
-      ...prev,
-      [normalizedEmail]: {
-        email: normalizedEmail,
-        salt,
-        hash,
-        account: cleanAccount,
-      },
-    }));
-    setRegisteredAccount(cleanAccount);
-    setSession(createAuthSession(normalizedEmail, true));
+    if (session) {
+      const { error } = await supabase.auth.updateUser({
+        data: { registeredAccount: cleanAccount },
+      });
+      if (error) return { success: false, error: error.message };
+
+      setRegisteredAccount(cleanAccount);
+      setProfile((prev) => ({
+        ...prev,
+        name: cleanAccount.fullName,
+        major: cleanAccount.major,
+        year: cleanAccount.year,
+        enrollment: cleanAccount.enrollment,
+        housing: cleanAccount.housing,
+      }));
+      setToastMessage('Student account details updated.');
+      logActivity(
+        'Updated student account details',
+        `${cleanAccount.fullName} · ${cleanAccount.institution}`,
+        'profile'
+      );
+      return { success: true, confirmationRequired: false };
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
+      password,
+      options: { data: { registeredAccount: cleanAccount } },
+    });
+    if (error) return { success: false, error: error.message };
+    if (!data.user) {
+      return { success: false, error: 'Supabase did not return a student account.' };
+    }
+
     setLoginGuard(INITIAL_LOGIN_GUARD);
-    setProfile((prev) => ({
-      ...prev,
-      name: cleanAccount.fullName,
-      major: cleanAccount.major,
-      year: cleanAccount.year,
-      enrollment: cleanAccount.enrollment,
-      housing: cleanAccount.housing,
-    }));
-    setActiveTab('home');
-    setToastMessage(`Welcome, ${cleanAccount.fullName}! Account secured & signed in.`);
-    logActivity(
-      'Completed student registration & sign-in',
-      `${cleanAccount.fullName} (${cleanAccount.email}) · ${cleanAccount.institution}`,
-      'profile'
-    );
+    if (data.session) {
+      setActiveTab('home');
+      setToastMessage(`Welcome, ${cleanAccount.fullName}! Your account is ready.`);
+    }
+    return { success: true, confirmationRequired: !data.session };
   };
 
   const handleLogin = async (
     email: string,
-    password: string,
-    rememberMe: boolean
+    password: string
   ): Promise<string | null> => {
+    if (!supabase) {
+      return 'Database connection is not configured. Add the Supabase environment settings and restart the app.';
+    }
     if (isLockedOut(loginGuard)) {
       return 'Too many failed attempts. Please wait for cooldown.';
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const cred = credentials[normalizedEmail];
-    if (!cred) {
-      setLoginGuard((prev) => recordFailedAttempt(prev));
-      return 'Invalid student email or password.';
-    }
-
-    const ok = await verifyPassword(password, cred.salt, cred.hash);
-    if (!ok) {
-      setLoginGuard((prev) => recordFailedAttempt(prev));
-      return 'Invalid student email or password.';
+    const { error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password,
+    });
+    if (error) {
+      if (error.status === 400) {
+        setLoginGuard((prev) => recordFailedAttempt(prev));
+        return 'Invalid student email or password.';
+      }
+      return error.message;
     }
 
     setLoginGuard(INITIAL_LOGIN_GUARD);
-    setRegisteredAccount(cred.account);
-    setProfile((prev) => ({
-      ...prev,
-      name: cred.account.fullName,
-      major: cred.account.major,
-      year: cred.account.year,
-      enrollment: cred.account.enrollment,
-      housing: cred.account.housing,
-    }));
-    setSession(createAuthSession(normalizedEmail, rememberMe));
     setActiveTab('home');
-    setToastMessage(`Welcome back, ${cred.account.fullName.split(' ')[0]}!`);
-    logActivity('Signed in to Eduvia', `Authenticated session started for ${normalizedEmail}.`, 'profile');
+    setToastMessage('Welcome back!');
     return null;
   };
 
-  const handleDemoLogin = async () => {
-    const demoEmail = 'maya.patel@university.edu';
-    let demoCred = credentials[demoEmail];
-    if (!demoCred) {
-      const { salt, hash } = await hashPassword('EduviaDemo1!');
-      demoCred = {
-        email: demoEmail,
-        salt,
-        hash,
-        account: {
-          fullName: DEFAULT_STUDENT_PROFILE.name,
-          email: demoEmail,
-          institution: 'State University',
-          studentId: 'STU-2027-0412',
-          year: DEFAULT_STUDENT_PROFILE.year,
-          major: DEFAULT_STUDENT_PROFILE.major,
-          enrollment: DEFAULT_STUDENT_PROFILE.enrollment,
-          housing: DEFAULT_STUDENT_PROFILE.housing,
-          registeredAt: '2026-12-01',
-        },
-      };
-      setCredentials((prev) => ({ ...prev, [demoEmail]: demoCred! }));
+  const handleLogout = async () => {
+    if (!supabase) return;
+    if (session && loadedUserId.current === session.user.id) {
+      try {
+        await queueStudentDataSave(session.user.id, studentData);
+        setStudentDataSaveError(null);
+      } catch (error) {
+        setStudentDataSaveError(getErrorMessage(error));
+        return;
+      }
     }
-
-    setLoginGuard(INITIAL_LOGIN_GUARD);
-    setRegisteredAccount(demoCred.account);
-    setProfile(DEFAULT_STUDENT_PROFILE);
-    setSession(createAuthSession(demoEmail, true));
-    setActiveTab('home');
-    setToastMessage(`Signed in as ${demoCred.account.fullName}`);
-    logActivity('Demo student sign-in', `Signed in as ${demoEmail}.`, 'profile');
-  };
-
-  const handleLogout = () => {
-    const activeEmail = session?.email;
-    setSession(null);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setToastMessage(`Sign out failed: ${error.message}`);
+        return;
+      }
+    } catch (error) {
+      setToastMessage(`Sign out failed: ${getErrorMessage(error)}`);
+      return;
+    }
     setSelectedBenefit(null);
     setAuthMode('login');
     setActiveTab('home');
     setToastMessage('Signed out securely');
-    if (activeEmail) {
-      logActivity('Signed out of Eduvia', `Closed session for ${activeEmail}.`, 'profile');
-    }
   };
 
   const handleToggleDocument = (docName: string, fileName?: string) => {
@@ -572,15 +637,51 @@ export function App() {
         />
       )}
 
-      {!isAuthenticated ? (
+      {authLoading || (session && studentDataLoading) ? (
+        <main
+          role="status"
+          className="flex min-h-[60vh] items-center justify-center px-4 text-sm font-medium text-slate-600 dark:text-slate-300"
+        >
+          Loading your secure student account…
+        </main>
+      ) : studentDataLoadError ? (
+        <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center gap-4 px-4 text-center">
+          <div
+            role="alert"
+            className="w-full rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+          >
+            Could not load student data: {studentDataLoadError}
+          </div>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => setStudentDataLoadAttempt((attempt) => attempt + 1)}
+              className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Sign out
+            </button>
+          </div>
+        </main>
+      ) : !isAuthenticated ? (
         authMode === 'login' ? (
           <LoginView
             guard={loginGuard}
             isDark={isDark}
             onToggleTheme={() => setIsDark((prev) => !prev)}
             onLogin={handleLogin}
-            onDemoLogin={handleDemoLogin}
             onSwitchToRegister={() => setAuthMode('register')}
+            serviceMessage={
+              supabaseConfigured
+                ? authError
+                : 'Database is not configured. Copy .env.example to .env.local, add your Supabase project URL and anon key, and restart the app.'
+            }
           />
         ) : (
           <div className="min-h-screen px-4 py-8 sm:px-6">
@@ -588,6 +689,11 @@ export function App() {
               profile={profile}
               registeredAccount={registeredAccount}
               onCompleteRegistration={handleCompleteRegistration}
+              serviceMessage={
+                supabaseConfigured
+                  ? null
+                  : 'Database is not configured. Add your Supabase project URL and anon key to .env.local, then restart the app.'
+              }
               onGoHome={() => setActiveTab('home')}
               onExploreBenefits={() => setActiveTab('benefits')}
               onBackToLogin={() => setAuthMode('login')}
@@ -615,11 +721,27 @@ export function App() {
           />
 
           <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 md:pb-12 lg:px-8">
+            {studentDataSaveError && (
+              <div
+                role="alert"
+                className="mb-5 flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+              >
+                <span>Could not save your student data: {studentDataSaveError}</span>
+                <button
+                  type="button"
+                  onClick={() => setStudentDataSaveAttempt((attempt) => attempt + 1)}
+                  className="shrink-0 rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-950"
+                >
+                  Retry save
+                </button>
+              </div>
+            )}
+
             {activeTab === 'home' && (
               <HomeView
                 profile={profile}
                 isRegistered={Boolean(registeredAccount)}
-                sessionEmail={session?.email}
+                sessionEmail={session?.user.email}
                 benefits={BENEFITS_DATA}
                 eligibilityMap={eligibilityMap}
                 applicationsMap={applicationsMap}
@@ -746,6 +868,11 @@ export function App() {
             profile={profile}
             registeredAccount={registeredAccount}
             onCompleteRegistration={handleCompleteRegistration}
+            serviceMessage={
+              supabaseConfigured
+                ? null
+                : 'Database is not configured. Add your Supabase project URL and anon key to .env.local, then restart the app.'
+            }
             onGoHome={() => setActiveTab('home')}
             onExploreBenefits={() => setActiveTab('benefits')}
           />

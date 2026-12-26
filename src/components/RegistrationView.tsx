@@ -25,13 +25,21 @@ import {
   validateRegistration,
 } from '../utils/registration';
 
+export type RegistrationResult =
+  | { success: true; confirmationRequired: boolean }
+  | { success: false; error: string };
+
 interface RegistrationViewProps {
   profile: StudentProfile;
   registeredAccount: RegisteredAccount | null;
-  onCompleteRegistration: (account: RegisteredAccount, password: string) => Promise<void> | void;
+  onCompleteRegistration: (
+    account: RegisteredAccount,
+    password: string
+  ) => Promise<RegistrationResult>;
   onGoHome: () => void;
   onExploreBenefits: () => void;
   onBackToLogin?: () => void;
+  serviceMessage?: string | null;
 }
 
 const YEARS: StudentProfile['year'][] = [
@@ -49,6 +57,7 @@ export function RegistrationView({
   onGoHome,
   onExploreBenefits,
   onBackToLogin,
+  serviceMessage,
 }: RegistrationViewProps) {
   const [values, setValues] = useState<RegistrationFormValues>({
     fullName: registeredAccount?.fullName ?? profile.name,
@@ -68,6 +77,10 @@ export function RegistrationView({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [justSubmitted, setJustSubmitted] = useState(false);
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState('');
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const strength = getPasswordStrength(values.password);
 
@@ -87,6 +100,7 @@ export function RegistrationView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const nextErrors = validateRegistration(values);
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -94,8 +108,10 @@ export function RegistrationView({
     }
 
     const today = new Date().toISOString().slice(0, 10);
-    await onCompleteRegistration(
-      {
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      const account: RegisteredAccount = {
         fullName: values.fullName.trim(),
         email: values.email.trim().toLowerCase(),
         institution: values.institution.trim(),
@@ -105,10 +121,20 @@ export function RegistrationView({
         enrollment: values.enrollment,
         housing: values.housing,
         registeredAt: today,
-      },
-      values.password
-    );
-    setJustSubmitted(true);
+      };
+      const result = await onCompleteRegistration(account, values.password);
+      if (!result.success) {
+        setSubmitError(result.error);
+        return;
+      }
+      setSubmittedEmail(account.email);
+      setConfirmationRequired(result.confirmationRequired);
+      setJustSubmitted(true);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Registration could not be completed.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -144,6 +170,15 @@ export function RegistrationView({
         </div>
       </section>
 
+      {serviceMessage && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          {serviceMessage}
+        </div>
+      )}
+
       {justSubmitted && (
         <section
           role="status"
@@ -153,31 +188,58 @@ export function RegistrationView({
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div>
               <p className="text-sm font-bold text-emerald-900 dark:text-emerald-100">
-                Registration saved for {registeredAccount?.fullName}
+                {confirmationRequired
+                  ? `Account created for ${submittedEmail}`
+                  : `Registration saved for ${registeredAccount?.fullName ?? submittedEmail}`}
               </p>
               <p className="text-xs text-emerald-800 dark:text-emerald-200">
-                Your profile and eligibility matches have been updated across Eduvia.
+                {confirmationRequired
+                  ? 'Check your email for a confirmation link, then return here to sign in.'
+                  : 'Your profile and eligibility matches have been updated across Eduvia.'}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={onGoHome}
-              className="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
-            >
-              Go to Home
-            </button>
-            <button
-              type="button"
-              onClick={onExploreBenefits}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              <span>Explore Benefits</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            {confirmationRequired ? (
+              onBackToLogin && (
+                <button
+                  type="button"
+                  onClick={onBackToLogin}
+                  className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  Back to Sign In
+                </button>
+              )
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onGoHome}
+                  className="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
+                >
+                  Go to Home
+                </button>
+                <button
+                  type="button"
+                  onClick={onExploreBenefits}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  <span>Explore Benefits</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
           </div>
         </section>
+      )}
+
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          {submitError}
+        </div>
       )}
 
       {/* Registration Form */}
@@ -587,7 +649,7 @@ export function RegistrationView({
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>Password is salted &amp; hashed locally with PBKDF2-SHA256.</span>
+              <span>Password authentication is handled by Supabase Auth.</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -602,11 +664,16 @@ export function RegistrationView({
               )}
               <button
                 type="submit"
+                disabled={isSubmitting}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition"
               >
                 <UserPlus className="h-4 w-4" />
                 <span>
-                  {registeredAccount ? 'Save Registration Updates' : 'Complete Registration'}
+                  {isSubmitting
+                    ? 'Saving...'
+                    : registeredAccount
+                      ? 'Save Registration Updates'
+                      : 'Complete Registration'}
                 </span>
               </button>
             </div>
